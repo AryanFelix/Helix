@@ -1,5 +1,7 @@
 # Galaxy S25 Plus · Private phone test
 
+**Install → Start → test → Stop → Share report (.txt)**
+
 1. Confirm the actual OS under Settings → About phone → Software information. Android 17 is user-reported. If using ADB on a trusted computer, optionally confirm API level using `adb shell getprop ro.build.version.sdk`. Note firmware locally in Zepp. Do not share serials or screenshots.
 2. Sign in to GitHub. Open [Android diagnostics](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush) and select a green **push** run on `phase-0/data-access` matching the reviewed commit. Under **Artifacts** download `helix-<commit>-apk-sha256-<digest>` within seven days.
 
@@ -15,8 +17,8 @@
 
 The report excludes heart-rate and RR values, battery percentages, device names and identifiers, wall-clock times, raw packets and free-text logs. Its fixed fields include app/Android API versions, relative duration, scan/connection/subscription outcomes, received/malformed counts, RR/battery availability, gap episodes and retries. Up to ten reports remain in private, backup-excluded storage. Sharing grants temporary access to that file; copies sent to other apps follow those apps' retention rules.
 
-A report describes observed software outcomes. It cannot independently prove which strap was selected, whether Zepp was open, whether the peripheral released its connection, or why a reading stopped. A missing RR field is "not assessed" if no valid measurements were received.
+A report describes observed software outcomes. It cannot independently prove which strap was selected, whether Zepp was open, whether the peripheral released its connection, or why a reading stopped. RR is unassessed until a valid measurement arrives. Absence refers only to received packets. Battery UNTESTED means no check ran. NOT_EXPOSED means discovery found no standard battery characteristic. NO_RESULT means a request started without a completed result. Other errors are separate. PRESENT means at least one valid read, even across retries.
 
-If Report saved does not appear, the app shows a storage error instead. Do not send raw Bluetooth or system logs. Keep reports out of the public repository.
+If saving fails, check free space and repeat the test. After reopening, the last successfully saved report can belong to an earlier attempt. Share only with a trusted recipient. Do not send raw Bluetooth or system logs. Keep reports out of the public repository.
 
-After the first successful report, longer stability, range loss/reconnection and Zepp coexistence can be tested separately. Overnight history, other firmware and battery impact remain later work.
+For phone validation, cancel the share sheet once, reopen Helix and share again. Confirm that the recipient can open a .txt attachment with the original end reason. Try a denied permission or timed-out scan separately. Confirm that the new report describes the failure. Then test a visible 30-minute session, range loss/reconnection and Zepp coexistence. Overnight history, other firmware and battery impact remain later work.

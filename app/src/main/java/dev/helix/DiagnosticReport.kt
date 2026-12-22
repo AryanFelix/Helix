@@ -12,8 +12,26 @@ enum class EndReason {
 
 enum class DiagnosticEvent {
     SCAN_STARTED, SCAN_FINISHED, SCAN_FAILED, DEVICE_SELECTED,
-    CONNECTION_ATTEMPT, LINK_CONNECTED, LINK_LOST, SETUP_TIMEOUT,
-    SERVICES_DISCOVERED, SUBSCRIPTION_RESULT, BATTERY_RESULT
+    CONNECTION_ATTEMPT, LINK_CONNECTED, LINK_LOST, CONNECTION_FAILED, SETUP_TIMEOUT,
+    DISCOVERY_FAILED, SERVICES_DISCOVERED, SUBSCRIPTION_RESULT, BATTERY_RESULT
+}
+
+enum class BatteryOutcome {
+    UNTESTED, NOT_EXPOSED, NOT_READABLE, REQUEST_REJECTED, NO_RESULT, READ_FAILED, INVALID_VALUE, PRESENT
+}
+
+// Consume the attempt exactly once, before BLE cleanup or launching another activity.
+class ReportAttempt {
+    var current: DiagnosticReport? = null
+        private set
+
+    fun begin(now: Long) { current = DiagnosticReport(now) }
+
+    fun finish(now: Long, reason: EndReason, api: Int): String? {
+        val completed = current ?: return null
+        current = null
+        return completed.render(now, reason, api)
+    }
 }
 
 // An allowlist, deliberately accepting neither Measurement nor device/log strings.
@@ -29,7 +47,10 @@ class DiagnosticReport(private val began: Long) {
     private var packets = 0L
     private var malformed = 0L
     private var rrSeen = false
-    private var batteryRead = false
+    private var battery = BatteryOutcome.UNTESTED
+    private var connected = false
+    private var scanStarted = false
+    private var fresh = false
     private var lostLinks = 0
     private var silenceAnchor: Long? = null
     private var inGap = false
@@ -39,8 +60,15 @@ class DiagnosticReport(private val began: Long) {
     fun event(event: DiagnosticEvent, now: Long, code: Int? = null) {
         when (event) {
             DiagnosticEvent.DEVICE_SELECTED -> selected = true
-            DiagnosticEvent.CONNECTION_ATTEMPT -> attempts++
-            DiagnosticEvent.LINK_CONNECTED -> links++
+            DiagnosticEvent.SCAN_STARTED -> scanStarted = true
+            DiagnosticEvent.CONNECTION_ATTEMPT -> {
+                connected = false
+                attempts++
+            }
+            DiagnosticEvent.LINK_CONNECTED -> {
+                connected = true
+                links++
+            }
             DiagnosticEvent.LINK_LOST -> lostLinks++
             else -> Unit
         }
@@ -48,6 +76,11 @@ class DiagnosticReport(private val began: Long) {
             events.add("+${(now - began).coerceAtLeast(0) / 1000}s ${event.name}" +
                 (code?.let { " code=$it" } ?: ""))
         } else omittedEvents++
+    }
+
+    fun linkEnded(now: Long, code: Int) {
+        event(if (connected) DiagnosticEvent.LINK_LOST else DiagnosticEvent.CONNECTION_FAILED, now, code)
+        connected = false
     }
 
     fun deviceFound() { foundDevice = true }
@@ -68,7 +101,8 @@ class DiagnosticReport(private val began: Long) {
         }
     }
 
-    fun measurement(now: Long, rrPresent: Boolean) {
+    fun measurement(now: Long, rrPresent: Boolean, processed: Long = now) {
+        fresh = fresh || quality(true, processed - now) == Quality.FRESH
         observe(now)
         packets++
         rrSeen = rrSeen || rrPresent
@@ -77,7 +111,9 @@ class DiagnosticReport(private val began: Long) {
     }
 
     fun malformedPacket() { malformed++ }
-    fun batteryReceived() { batteryRead = true }
+    fun batteryOutcome(outcome: BatteryOutcome) {
+        if (battery != BatteryOutcome.PRESENT) battery = outcome
+    }
 
     fun disconnected(now: Long) {
         observe(now)
@@ -88,20 +124,20 @@ class DiagnosticReport(private val began: Long) {
     fun render(now: Long, reason: EndReason, androidApi: Int): String {
         observe(now)
         return buildString {
-            appendLine("Helix diagnostic report · schema 1 · app 0.2")
+            appendLine("Helix diagnostic report · schema 2 · app 0.2")
             appendLine("Android API: $androidApi")
             appendLine("End reason: ${reason.name}")
             appendLine("Attempt duration seconds: ${(now - began).coerceAtLeast(0) / 1000}")
-            appendLine("Any device discovered: $foundDevice")
+            appendLine("Any device discovered: ${if (scanStarted) foundDevice.toString() else "not assessed"}")
             appendLine("Device selected: $selected")
             appendLine("Connection attempts: $attempts")
             appendLine("Successful links: $links")
             appendLine("Successful subscriptions: $subscriptions")
             appendLine("Valid measurements received: $packets")
             appendLine("Malformed notifications: $malformed")
-            appendLine("Fresh data observed: ${packets > 0}")
+            appendLine("Fresh data observed: $fresh")
             appendLine("RR availability: ${if (rrSeen) "present" else if (packets > 0) "absent in received measurements" else "not assessed; no valid measurements"}")
-            appendLine("Battery read succeeded: $batteryRead")
+            appendLine("Battery availability (any success, otherwise latest check): ${battery.name}")
             appendLine("Link losses reported: $lostLinks")
             appendLine("Retry attempts: ${(attempts - 1).coerceAtLeast(0)}")
             appendLine("Subscriptions after first: ${(subscriptions - 1).coerceAtLeast(0)}")
@@ -128,11 +164,14 @@ class ReportStore(private val directory: File) {
         val pending = File.createTempFile("pending-", ".tmp", directory)
         try {
             pending.writeText(text, Charsets.UTF_8)
-            val next = (reports().maxOfOrNull { sequence(it) } ?: 0) + 1
+            val existing = reports().sortedByDescending { sequence(it) }
+            val last = existing.firstOrNull()?.let(::sequence) ?: 0L
+            if (last == Long.MAX_VALUE) throw IOException("Report sequence exhausted")
+            val next = last + 1
             val target = File(directory, "helix-diagnostic-${next.toString().padStart(6, '0')}.txt")
-            if (!pending.renameTo(target)) throw IOException("Report could not be finalized")
-            reports().filter { it != target }.sortedByDescending { sequence(it) }
-                .drop(9).forEach { it.delete() }
+            // Fail closed if retention cannot be enforced. Always preserve the latest file.
+            existing.drop(9).forEach { java.nio.file.Files.delete(it.toPath()) }
+            java.nio.file.Files.move(pending.toPath(), target.toPath())
             return target
         } finally {
             pending.delete()
@@ -142,7 +181,12 @@ class ReportStore(private val directory: File) {
     private fun sequence(file: File): Long =
         file.name.removePrefix("helix-diagnostic-").removeSuffix(".txt").toLong()
 
-    private fun reports(): List<File> = directory.listFiles()?.filter {
-        it.isFile && it.name.matches(Regex("helix-diagnostic-[0-9]+\\.txt"))
-    } ?: emptyList()
+    private fun reports(): List<File> {
+        if (!directory.exists()) return emptyList()
+        val files = directory.listFiles() ?: throw IOException("Cannot list diagnostic reports")
+        return files.filter {
+            it.isFile && it.name.matches(Regex("helix-diagnostic-[0-9]+\\.txt")) &&
+                it.nameWithoutExtension.removePrefix("helix-diagnostic-").toLongOrNull() != null
+        }
+    }
 }

@@ -61,8 +61,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun shareReport() {
-        val file = session.latestReport?.takeIf { it.isFile } ?: return
         try {
+            val file = session.latestReport
+            if (file == null || !file.isFile || !file.canRead()) {
+                Toast.makeText(this, "Saved report unavailable. Please repeat the test.", Toast.LENGTH_LONG).show()
+                return
+            }
             val uri = FileProvider.getUriForFile(this, "$packageName.reports", file)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -73,6 +77,8 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent.createChooser(send, "Share Helix diagnostic (.txt)"))
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, "No app is available to share the report.", Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "Access to the report was denied.", Toast.LENGTH_LONG).show()
         } catch (_: IllegalArgumentException) {
             Toast.makeText(this, "Report could not be opened for sharing.", Toast.LENGTH_LONG).show()
         }

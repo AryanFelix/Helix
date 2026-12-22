@@ -1,5 +1,7 @@
 # Helix · Phase 0
 
+**Install → Start → test → Stop → Share report (.txt)**
+
 Can the Amazfit Helio Strap deliver usable heart rate to an Android phone while Zepp stays installed? This foreground diagnostic tests that question. **No phone or strap results yet.**
 
 ## Install on Samsung without building

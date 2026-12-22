@@ -30,12 +30,24 @@ class Session(private val context: Context) {
     private var scan: ScanCallback? = null
     private var gatt: BluetoothGatt? = null
     private var retries = 0
-    private var diagnostic: DiagnosticReport? = null
+    private val attempt = ReportAttempt()
+    private val diagnostic get() = attempt.current
+    private val setupTimer = Any()
     private val reportStore = ReportStore(File(context.filesDir, "reports"))
-    var latestReport by mutableStateOf(reportStore.latest())
+    var latestReport by mutableStateOf<File?>(null)
         private set
     var reportNotice by mutableStateOf<String?>(null)
         private set
+    init {
+        try {
+            latestReport = reportStore.latest()
+        } catch (_: IOException) {
+            reportNotice = "Saved reports could not be opened."
+        } catch (_: SecurityException) {
+            reportNotice = "App storage is unavailable."
+        }
+    }
+
     val choices = mutableStateListOf<Candidate>()
     var status by mutableStateOf("Ready")
     var streaming by mutableStateOf(false)
@@ -56,13 +68,13 @@ class Session(private val context: Context) {
     }
 
     fun permissionDenied() {
-        diagnostic = DiagnosticReport(elapsedRealtime())
+        attempt.begin(elapsedRealtime())
         stop("Nearby devices denied. Allow in app settings to scan.", EndReason.PERMISSION_DENIED)
     }
 
     fun start() {
         stop()
-        diagnostic = DiagnosticReport(elapsedRealtime())
+        attempt.begin(elapsedRealtime())
         reportNotice = null
         guarded {
             val scanner = adapter?.bluetoothLeScanner
@@ -128,9 +140,7 @@ class Session(private val context: Context) {
     }
 
     fun stop(message: String = "Stopped", reason: EndReason = EndReason.USER_STOPPED) {
-        val report = diagnostic
-        diagnostic = null // A later lifecycle Stop must not overwrite this report.
-        val finished = elapsedRealtime()
+        val snapshot = attempt.finish(elapsedRealtime(), reason, Build.VERSION.SDK_INT) ?: return
         endScan()
         release()
         active = false
@@ -138,17 +148,15 @@ class Session(private val context: Context) {
         started = null
         count = 0
         status = message
-        if (report != null) {
-            try {
-                latestReport = reportStore.save(report.render(finished, reason, Build.VERSION.SDK_INT))
-                reportNotice = "Report saved. Tap Share report to send the .txt file."
-            } catch (_: IOException) {
-                latestReport = null
-                reportNotice = "Report could not be saved. Check free storage and try again."
-            } catch (_: SecurityException) {
-                latestReport = null
-                reportNotice = "Report could not be saved. App storage is unavailable."
-            }
+        try {
+            latestReport = reportStore.save(snapshot)
+            reportNotice = "Report saved. Tap Share report to send the .txt file."
+        } catch (_: IOException) {
+            latestReport = null
+            reportNotice = "Report could not be saved. Check free storage and try again."
+        } catch (_: SecurityException) {
+            latestReport = null
+            reportNotice = "Report could not be saved. App storage is unavailable."
         }
     }
 
@@ -165,7 +173,7 @@ class Session(private val context: Context) {
         else main.postDelayed({
             diagnostic?.event(DiagnosticEvent.SETUP_TIMEOUT, elapsedRealtime())
             lost(device)
-        }, 20_000)
+        }, setupTimer, 20_000)
     }
 
     private fun lost(device: BluetoothDevice) {
@@ -183,18 +191,24 @@ class Session(private val context: Context) {
     private val callbacks = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, code: Int, state: Int) = dispatch(g) {
             if (code != BluetoothGatt.GATT_SUCCESS || state == BluetoothProfile.STATE_DISCONNECTED) {
-                diagnostic?.event(DiagnosticEvent.LINK_LOST, elapsedRealtime(), code)
+                diagnostic?.linkEnded(elapsedRealtime(), code)
                 lost(g.device)
             } else if (state == BluetoothProfile.STATE_CONNECTED) {
                 diagnostic?.event(DiagnosticEvent.LINK_CONNECTED, elapsedRealtime())
                 status = "Discovering services…"
-                if (!g.discoverServices()) lost(g.device)
+                if (!g.discoverServices()) {
+                    diagnostic?.event(DiagnosticEvent.DISCOVERY_FAILED, elapsedRealtime())
+                    lost(g.device)
+                }
             }
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, code: Int) = dispatch(g) {
+            if (code != BluetoothGatt.GATT_SUCCESS) {
+                diagnostic?.event(DiagnosticEvent.DISCOVERY_FAILED, elapsedRealtime(), code)
+                return@dispatch lost(g.device)
+            }
             diagnostic?.event(DiagnosticEvent.SERVICES_DISCOVERED, elapsedRealtime(), code)
-            if (code != BluetoothGatt.GATT_SUCCESS) return@dispatch lost(g.device)
             val hr = g.getService(uuid("180d"))?.getCharacteristic(heart)
             val config = hr?.getDescriptor(cccd)
             if (hr == null || config == null ||
@@ -210,14 +224,19 @@ class Session(private val context: Context) {
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, code: Int) = dispatch(g) {
             diagnostic?.event(DiagnosticEvent.SUBSCRIPTION_RESULT, elapsedRealtime(), code)
             if (code != BluetoothGatt.GATT_SUCCESS) return@dispatch stop("Subscription failed.", EndReason.SUBSCRIPTION_FAILED)
-            main.removeCallbacksAndMessages(null)
+            main.removeCallbacksAndMessages(setupTimer)
             streaming = true
             diagnostic?.subscribed(elapsedRealtime())
             status = "Connected · subscribed"
             // Serialize GATT requests. Battery is optional and read once per subscription.
-            g.getService(uuid("180f"))?.getCharacteristic(batteryLevel)?.let {
-                if (it.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0) g.readCharacteristic(it)
+            val level = g.getService(uuid("180f"))?.getCharacteristic(batteryLevel)
+            val outcome = when {
+                level == null -> BatteryOutcome.NOT_EXPOSED
+                level.properties and BluetoothGattCharacteristic.PROPERTY_READ == 0 -> BatteryOutcome.NOT_READABLE
+                !g.readCharacteristic(level) -> BatteryOutcome.REQUEST_REJECTED
+                else -> BatteryOutcome.NO_RESULT
             }
+            diagnostic?.batteryOutcome(outcome)
         }
 
         override fun onCharacteristicRead(
@@ -227,8 +246,10 @@ class Session(private val context: Context) {
                 diagnostic?.event(DiagnosticEvent.BATTERY_RESULT, elapsedRealtime(), code)
                 if (code == BluetoothGatt.GATT_SUCCESS) {
                     battery = value.singleOrNull()?.toInt()?.takeIf { it in 0..100 }
-                    if (battery != null) diagnostic?.batteryReceived()
-                }
+                    diagnostic?.batteryOutcome(
+                        if (battery != null) BatteryOutcome.PRESENT else BatteryOutcome.INVALID_VALUE
+                    )
+                } else diagnostic?.batteryOutcome(BatteryOutcome.READ_FAILED)
             }
         }
 
@@ -242,7 +263,7 @@ class Session(private val context: Context) {
                     val reading = parse(value)
                     if (reading == null) diagnostic?.malformedPacket()
                     else {
-                        diagnostic?.measurement(received, reading.rrMillis.isNotEmpty())
+                        diagnostic?.measurement(received, reading.rrMillis.isNotEmpty(), elapsedRealtime())
                         sample = Sample(reading, received, wall)
                         count++
                     }
