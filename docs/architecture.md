@@ -29,3 +29,7 @@ Before implementing an importer, verify release support and permissions, compare
 ## Later gates
 
 After demonstrated history coverage, design opt-in local retention and deletion, then trends with missing-data indicators. Validate battery cost, background constraints and multiple firmware versions separately. Only consider transparent non-medical metrics once definitions, baselines and completeness are defensible.
+
+## Phase 1A · Audit before import
+
+[History check](history.md) reads only existing Health Connect records in the foreground. A separate ViewModel cancels reads on hiding, without controlling the Bluetooth service. The two reports share a synchronized private store limited to ten files, preserving the latest of each kind. Only the latest Bluetooth filename participates in checkpoint recovery. No raw health data enters the audit output.

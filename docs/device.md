@@ -28,3 +28,9 @@ For phone validation, cancel the share sheet once, reopen Helix and share again.
 The technical report includes visibility transitions and counts of valid notifications processed while Helix was hidden. These do not distinguish locking from switching apps or prove continuous delivery. Try the second Stop option in a separate session. To check interruption recovery, optionally use Android Settings → Apps → Helix → Force stop during a separate test after at least 20 seconds. Reopen Helix and expect an incomplete report and no automatic scan. Uninstalling or clearing app data deletes local reports.
 
 Samsung sleeping-app policies, radio loss and Android process termination can interrupt delivery. Start with default battery settings. No exemption is required. With notification permission denied, Android may show the service only in the active apps manager. Its system Stop control can kill the process without a final save. Use Helix Stop for a complete report.
+
+## Phase 1A · History without changing pairing
+
+Tap **Check history**, allow the categories you want Android to share, stay in Helix until completion, then tap **Share history report (.txt)**. No Start, folder selection or typed checklist is needed. Send privately. The report describes availability and may reveal which services you use.
+
+For a separate regression trial, check history during live collection, confirm the same live session continues, stop it and reopen Helix. Verify both reports remain available. Try a partial grant and cancellation. Revoke access in Health Connect settings when desired. See [interpretation](history.md).

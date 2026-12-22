@@ -1,0 +1,108 @@
+package dev.helix
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
+enum class Metric { HEART_RATE, RESTING_HEART_RATE, HRV, SLEEP, STAGES, STEPS, SPO2, RESPIRATION, SKIN }
+enum class Writer { ZEPP, GADGETBRIDGE, PHONE_METADATA, OTHER_OR_UNKNOWN }
+enum class Provider { AVAILABLE, UNAVAILABLE, UPDATE_REQUIRED, ERROR }
+enum class Support { YES, NO, UNKNOWN }
+enum class Access { UNCHECKED, GRANTED, DENIED, REVOKED }
+enum class Outcome { NOT_RUN, COMPLETE, LIMIT, CANCELLED, TIMEOUT, API_ERROR, ACCESS_ERROR, UNSUPPORTED }
+
+fun classify(origin: String, phone: Boolean): Writer = when (origin) {
+    "com.huami.watch.hmwatchmanager" -> Writer.ZEPP
+    "nodomain.freeyourgadget.gadgetbridge" -> Writer.GADGETBRIDGE
+    else -> if (phone) Writer.PHONE_METADATA else Writer.OTHER_OR_UNKNOWN
+}
+
+// Only relative day indices and categories enter the accumulator. No record objects or tokens.
+data class Evidence(val day: Int, val writer: Writer, val stage: Boolean = false)
+data class AuditPage(val entries: List<Evidence>, val next: String?)
+
+class Coverage {
+    var support = Support.UNKNOWN
+    var access = Access.UNCHECKED
+    var outcome = Outcome.NOT_RUN
+    private var count = 0
+    private val days = mutableSetOf<Int>()
+    private val writers = mutableSetOf<Writer>()
+
+    fun observe(item: Evidence) {
+        count++
+        days.add(item.day)
+        writers.add(item.writer)
+    }
+
+    fun summary(): String {
+        val complete = outcome == Outcome.COMPLETE
+        val presence = if (count > 0) "observed" else if (complete) "empty" else "unknown"
+        return "support=$support permission=$access complete=$complete result=$outcome " +
+            "presence=$presence observedCount=$count days=${days.size} sources=${writers.joinToString()} limit=${outcome == Outcome.LIMIT}"
+    }
+}
+
+class HistoryAudit {
+    val rows = Metric.entries.associateWith { Coverage() }
+    var provider = Provider.ERROR
+
+    fun configure(skin: Support) {
+        provider = Provider.AVAILABLE
+        rows.forEach { (metric, row) -> row.support = if (metric == Metric.SKIN) skin else Support.YES }
+    }
+
+    fun unfinished(reason: Outcome) {
+        rows.values.filter { it.outcome == Outcome.NOT_RUN && it.support != Support.NO &&
+            it.access != Access.DENIED }.forEach { it.outcome = reason }
+    }
+
+    suspend fun query(grants: Set<Metric>, read: suspend (Metric, String?) -> AuditPage) {
+        for ((metric, row) in rows) {
+            if (metric == Metric.STAGES) continue
+            val group = if (metric == Metric.SLEEP) listOf(row, rows.getValue(Metric.STAGES)) else listOf(row)
+            if (row.support != Support.YES) {
+                row.outcome = if (row.support == Support.NO) Outcome.UNSUPPORTED else Outcome.API_ERROR
+                continue
+            }
+            group.forEach { it.access = if (metric in grants) Access.GRANTED else Access.DENIED }
+            if (metric !in grants) continue
+            var token: String? = null
+            val outcome = try {
+                var pages = 0
+                do {
+                    currentCoroutineContext().ensureActive()
+                    val page = read(metric, token)
+                    currentCoroutineContext().ensureActive()
+                    page.entries.forEach { (if (it.stage) group.last() else row).observe(it) }
+                    token = page.next
+                    pages++
+                } while (token != null && pages < MAX_PAGES)
+                if (token == null) Outcome.COMPLETE else Outcome.LIMIT
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                group.forEach { it.access = Access.REVOKED }
+                Outcome.ACCESS_ERROR
+            } catch (_: UnsupportedOperationException) {
+                group.forEach { it.support = Support.NO }
+                Outcome.UNSUPPORTED
+            } catch (_: Exception) {
+                Outcome.API_ERROR
+            }
+            group.forEach { it.outcome = outcome }
+        }
+    }
+
+    fun render() = buildString {
+        appendLine("Helix history availability · seven days · provider=$provider")
+        appendLine("Counts are observations only. Incomplete queries cannot establish absence.")
+        appendLine("Writer or phone metadata does not identify the wearable. STAGES counts stage entries.")
+        rows.forEach { (metric, row) -> appendLine("${metric.name} ${row.summary()}") }
+    }
+
+    companion object {
+        const val MAX_PAGES = 10
+        const val PAGE_SIZE = 100
+    }
+}

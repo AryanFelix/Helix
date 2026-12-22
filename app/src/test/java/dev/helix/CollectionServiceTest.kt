@@ -46,6 +46,16 @@ class CollectionServiceTest {
         val session = requireNotNull(app.session)
         assertTrue(session.active)
         val stop = shadowOf(shadowOf(service).lastForegroundNotification.actions.last().actionIntent).savedIntent
+        val check = androidx.lifecycle.ViewModelProvider(activity.get())[HistoryCheck::class.java]
+        check.start { check.approved() }
+        for (i in 1..500) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (!check.busy) break
+            Thread.sleep(10)
+        }
+        assertTrue(check.file!!.readText().startsWith("Helix history"))
+        assertSame(session, app.session)
+        assertTrue(session.active)
         activity.pause().stop().destroy()
         assertFalse(app.visible)
         val before = session.now
@@ -71,7 +81,7 @@ class CollectionServiceTest {
         assertNull(session.sample)
         assertFalse(file.readText().contains("812.25"))
         assertFalse(file.readText().contains("1234567890123"))
-        assertEquals(1, file.parentFile!!.listFiles()!!.size)
+        assertEquals(1, file.parentFile!!.listFiles()!!.count { it.name.startsWith("helix-diagnostic-") })
         val reason = if (notificationStop) "NOTIFICATION_STOPPED" else "USER_STOPPED"
         assertTrue(file.readText().contains("End reason: $reason"))
         assertTrue(file.readText().contains("Activity hidden transitions: 1"))

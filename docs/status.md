@@ -1,6 +1,6 @@
-# Handover · Phase 0
+# Handover · Phase 1A
 
-PHASE_0_AWAITING_DEVICE_VALIDATION
+PHASE_1A_AWAITING_HISTORY_VALIDATION
 
 2026-12-22 UTC. Initial checkout and remote had no commits or AGENTS.md. Empty baseline on main for review. All implementation belongs on phase-0/data-access.
 
@@ -39,3 +39,9 @@ The started service owns the session and notification. The Activity observes tha
 Device checks remain for Samsung screen-off continuity, notification controls and denial, delivery to a real receiver, force-stop recovery and Zepp coexistence. Keep current pairing and default power settings. Do not infer continuous sampling from hidden counts alone.
 
 Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` with 25 tests passed, zero failures or skips and no lint issues. APK signature and manifest permissions checked. ADB found zero devices.
+
+## Phase 1A · Read-only history audit
+
+**Confirmed** by a user-reported app 0.3 trial on API 37. In one roughly 33-minute session, valid notifications continued while Helix was hidden across multiple visibility changes. No malformed notifications, long gaps, retries or link losses were reported. Battery read succeeded. RR was absent in those measurements. User Stop and sharing succeeded. This does not establish universal screen-off reliability, battery efficiency or historical access. No user file is included.
+
+Clean build with JDK 17 and compile SDK 36, 30 synthetic and simulated tests passed, no lint issues. The APK has eight Health Connect read permissions. No Internet, history-extension, background health, write or delete access. Check actual grants, source attribution and availability on the phone using [the audit guide](history.md). Verify both saved reports after reopening. Defer import and scoring until provenance and coverage are known.

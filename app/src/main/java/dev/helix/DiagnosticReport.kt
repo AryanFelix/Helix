@@ -137,7 +137,7 @@ class DiagnosticReport(private val began: Long) {
     fun render(now: Long, reason: EndReason, androidApi: Int): String {
         observe(now)
         return buildString {
-            appendLine("Helix diagnostic report · schema 3 · app 0.3")
+            appendLine("Helix diagnostic report · schema 3 · app 1.0-audit")
             appendLine("Android API: $androidApi")
             appendLine("End reason: ${reason.name}")
             appendLine("Interrupted/incomplete: ${reason == EndReason.INTERRUPTED}")
@@ -174,10 +174,12 @@ class DiagnosticReport(private val began: Long) {
 }
 
 // Retain only the ten latest sanitized reports in private, backup-excluded storage.
-class ReportStore(private val directory: File) {
-    fun latest(): File? = reports().maxByOrNull { sequence(it) }
+class ReportStore(private val directory: File, private val history: Boolean = false) {
+    private val prefix = if (history) "helix-history-" else "helix-diagnostic-"
+    private companion object { val lock = Any() }
+    fun latest(): File? = synchronized(lock) { reports().filter { it.name.startsWith(prefix) }.maxByOrNull { sequence(it) } }
 
-    fun save(text: String): File {
+    fun save(text: String): File = synchronized(lock) {
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Report directory unavailable")
         val pending = File.createTempFile("pending-", ".tmp", directory)
         try {
@@ -189,9 +191,10 @@ class ReportStore(private val directory: File) {
             val last = existing.firstOrNull()?.let(::sequence) ?: 0L
             if (last == Long.MAX_VALUE) throw IOException("Report sequence exhausted")
             val next = last + 1
-            val target = File(directory, "helix-diagnostic-${next.toString().padStart(6, '0')}.txt")
+            val target = File(directory, "$prefix${next.toString().padStart(6, '0')}.txt")
             // Fail closed if retention cannot be enforced. Always preserve the latest file.
-            existing.drop(9).forEach { java.nio.file.Files.delete(it.toPath()) }
+            val other = existing.firstOrNull { !it.name.startsWith(prefix) }
+            existing.filter { it != other }.drop(if (other == null) 9 else 8).forEach { java.nio.file.Files.delete(it.toPath()) }
             java.nio.file.Files.move(pending.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
             return target
         } finally {
@@ -200,14 +203,14 @@ class ReportStore(private val directory: File) {
     }
 
     private fun sequence(file: File): Long =
-        file.name.removePrefix("helix-diagnostic-").removeSuffix(".txt").toLong()
+        file.name.substringAfterLast('-').removeSuffix(".txt").toLong()
 
     private fun reports(): List<File> {
         if (!directory.exists()) return emptyList()
         val files = directory.listFiles() ?: throw IOException("Cannot list diagnostic reports")
         return files.filter {
-            it.isFile && it.name.matches(Regex("helix-diagnostic-[0-9]+\\.txt")) &&
-                it.nameWithoutExtension.removePrefix("helix-diagnostic-").toLongOrNull() != null
+            it.isFile && it.name.matches(Regex("helix-(diagnostic|history)-[0-9]+\\.txt")) &&
+                it.nameWithoutExtension.substringAfterLast('-').toLongOrNull() != null
         }
     }
 }

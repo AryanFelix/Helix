@@ -1,5 +1,7 @@
 package dev.helix
 
+import androidx.activity.viewModels
+import androidx.health.connect.client.PermissionController
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_SCAN
 import android.content.ActivityNotFoundException
@@ -28,6 +30,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
+    private val history by viewModels<HistoryCheck>()
+    private val healthPermission = registerForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { history.approved() }
+
     private val app get() = application as HelixApp
     private val required = arrayOf(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
     private var notificationsEnabled by mutableStateOf(true)
@@ -61,7 +68,9 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Diagnostic(app, notificationsEnabled,
                         start = { permission.launch(required + POST_NOTIFICATIONS) },
-                        share = ::shareReport)
+                        share = { shareReport() }, history = history,
+                        checkHistory = { history.start { healthPermission.launch(it) } },
+                        shareHistory = { shareReport(history.file) })
                 }
             }
         }
@@ -78,13 +87,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        history.cancel()
         app.visibility(false)
         super.onStop()
     }
 
-    internal fun shareReport() {
+    internal fun shareReport(file: java.io.File? = app.reports.latest) {
         try {
-            val file = app.reports.latest
             if (file == null || !file.isFile || !file.canRead()) {
                 Toast.makeText(this, "Saved report unavailable. Please repeat the test.", Toast.LENGTH_LONG).show()
                 return
@@ -110,7 +119,8 @@ class MainActivity : ComponentActivity() {
 private val clock = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
 
 @Composable
-private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -> Unit, share: () -> Unit) {
+private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -> Unit, share: () -> Unit,
+                       history: HistoryCheck, checkHistory: () -> Unit, shareHistory: () -> Unit) {
     val session = app.session
     val reports = app.reports
     val now = session?.now ?: 0L
@@ -136,11 +146,25 @@ private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -
             }
             session == null && reports.latest != null -> {
                 Text(if (reports.incomplete) "Interrupted · incomplete report recovered."
-                    else "Latest technical report saved. No health readings or device identifiers.")
+                    else "Bluetooth report saved. No health readings or device identifiers.")
                 Button(share, Modifier.fillMaxWidth()) { Text("Share report (.txt)") }
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Health Connect · history", style = type.titleMedium)
+                        Text("Check seven days of records. Only counts, day coverage, writer categories and technical results are saved. Keep Helix visible during this check.")
+                        if (history.message.isNotEmpty()) Text(history.message)
+                        if (history.busy) OutlinedButton(history::cancel) { Text("Cancel check") }
+                        else {
+                            Button(checkHistory) { Text("Check history") }
+                            if (history.file != null) OutlinedButton(shareHistory) { Text("Share history report (.txt)") }
+                        }
+                    }
+                }
+            }
             if (reports.checkpointFailed) item { Text("Checkpoint failed. Stop and save before closing.") }
             if (!notificationsEnabled) item {
                 Text("Notifications off. Collection can continue. Return here to stop.")

@@ -1,0 +1,3 @@
+<resources>
+    <string name="history_privacy">Helix history check\n\nOnly when requested, Helix reads seven days of permitted Health Connect records to check availability. It saves only technical outcomes, counts, day coverage and broad source categories privately. No readings or identifiers are stored. Only Share sends a report to an app you choose. Revoke access in Health Connect. Clearing Helix data removes local reports.</string>
+</resources>

@@ -1,8 +1,8 @@
 # Helix contributor instructions
 
-Helix is a personal, local-first Android companion for Amazfit Helio Strap. Phase 0 tests data access only. Keep Zepp usable. No private authentication, pairing changes, Health Connect implementation, scoring or medical claims.
+Helix is a personal, local-first Android companion for Amazfit Helio Strap. Phase 1A tests data access only. Keep Zepp usable. No private authentication, pairing changes, historical imports, scoring or medical claims.
 
-Use the current checkout and a phase branch. With JDK 17 and Android SDK 35, run
+Use the current checkout and a phase branch. With JDK 17 and Android SDK 36, run
 `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`.
 Use synthetic packets only. Review staged files and the merged manifest before publishing. Never commit, upload, log or attach personal records, screenshots, device IDs, captures, key material or local configuration to this public project, issues, CI or artifacts. Keep APKs local except that successful Android diagnostics CI on phase-0/data-access may publish only app-debug.apk built from public source without personal data or secrets and its SHA-256 checksum as a seven-day Actions artifact. Never publish keystores, logs, caches or build directories. Never force push or auto-merge.
 
@@ -11,3 +11,5 @@ Record source URL, access date, code SHA and licence. Label evidence Confirmed (
 The user authorized automatic local .txt diagnostics on Stop and a user-driven Share button. Allow only fixed-schema technical outcomes, counters, relative timings, outcome codes, Android API/app version and availability flags. Exclude health readings, device names/identifiers, wall-clock timestamps, raw packets and free-text logs. Keep at most ten reports in private, backup-excluded storage. Report persistence is an explicit exception to the earlier memory-only diagnostic design. Real phone reports stay out of this public repository and CI. Use synthetic tests only.
 
 Phase 0.3 permits a user-started connectedDevice foreground service and one atomic, private sanitized checkpoint. Keep BLE, freshness monitoring and retries independent of the Activity. Track visibility counts only. Never auto-resume after process death. Keep reports and checkpoints out of CI and backups. Robolectric simulates lifecycle behavior and cannot establish screen-off data delivery.
+
+Phase 1A permits a visible, read-only seven-day Health Connect availability check and private summaries of record counts, days covered, coarse origin categories and technical outcomes. No raw packages, record IDs, health values, timestamps, write/delete, background or extended-history access. Preserve Bluetooth collection and sharing independently.

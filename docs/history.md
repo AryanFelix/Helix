@@ -1,0 +1,15 @@
+# Phase 1A · What can Health Connect supply?
+
+**Confirmed** by inspection on 2026-12-22. Google’s [Maven metadata](https://dl.google.com/dl/android/maven2/androidx/health/connect/connect-client/maven-metadata.xml) lists 1.1.0 as the latest stable client, with 1.2 builds in alpha. Its AAR requires compile SDK 36. Target remains 35. The [official 1.1.0 client source and KDoc](https://dl.google.com/dl/android/maven2/androidx/health/connect/connect-client/1.1.0/connect-client-1.1.0-sources.jar) document provider status, granted permissions, feature checks and page tokens. Android's [sample manifest](https://github.com/android/health-samples/tree/3203527180aea09022b274eee1cb0a6e3fffc3f2/health-connect) covers both rationale entry points. The [online guide](https://developer.android.com/health-and-fitness/health-connect/read-data) and [Amazfit support](https://support.amazfit.com/en/) returned HTTP 403 in this environment.
+
+**Assumption** for testing only. Zepp might already write records. If it does not, Helix will need a different authorized history source. Inspect Health Connect → App permissions → Zepp for permitted writes and check recent entries by source after normal Zepp sync. Look for a Health Connect option in Zepp's connected services. No changes to pairing or installations are needed. An enabled toggle alone cannot demonstrate delivery.
+
+Exact writer matches use the Zepp Android package referenced by [OpenCircuit](https://github.com/perezjuanj/OpenCircuit/tree/bfe9773f56c074bd0df9e71306be56d4ea2de2e6) and the standard [Gadgetbridge application ID](https://github.com/isarrider/Gadgetbridge/blob/d9a29ba4998e0969dec368c11782fb06cc4c23cd/app/build.gradle.kts). Other writers with phone device metadata get PHONE_METADATA. Everything else, including unrecognized synthetic origins and alternate builds, stays OTHER_OR_UNKNOWN. No writer identifies a specific wearable. Do not assign phone steps to Helio or infer device provenance from correlated times.
+
+## Interpretation
+
+The window is the preceding 168 hours, divided into seven consecutive 24-hour buckets. Days count distinct buckets containing record starts or instantaneous records. Sleep stages count nested stage entries by start in returned sessions. Heart rate counts records, not samples. Steps counts records, never step totals. Coverage across writers can overlap. No values, stage labels, schedules, tokens or package strings enter the report.
+
+Provider availability, feature support, live permission checks and results are independent. Skin temperature uses the feature gate. Other types are core client types. A security exception after a grant means access was lost or refused during reading. Ten pages of 100 records per type and a 30-second read timeout bound work. LIMIT means another page remained. Interrupted counts are lower bounds. Only a completed empty query establishes no matching visible records, never an absence of strap history.
+
+Before considering an importer, confirm repeated multi-day coverage, writer provenance, lag and duplicate handling on the phone. Keep unavailable metrics blank. No score or dashboard follows from this audit alone.
