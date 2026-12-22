@@ -1,0 +1,9 @@
+# Helix contributor instructions
+
+Helix is a personal, local-first Android companion for Amazfit Helio Strap. Phase 0 tests data access only. Keep Zepp usable. No private authentication, pairing changes, Health Connect implementation, scoring or medical claims.
+
+Use the current checkout and a phase branch. With JDK 17 and Android SDK 35, run
+`./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`.
+Use synthetic packets only. Review staged files and the merged manifest before publishing. Never commit, upload, log or attach personal records, screenshots, device IDs, captures, key material or local configuration to this public project, issues, CI or artifacts. Keep APKs local. Never force push or auto-merge.
+
+Record source URL, access date, code SHA and licence. Label evidence Confirmed (include method), Likely, not verified (include test), or Assumption (include failure consequence). Separate family features from strap results. Never promote simulated evidence to phone evidence. Update docs/status.md with checks, limitations and the next decision. Carry forward only a sanitized outcome from docs/device.md.

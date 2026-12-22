@@ -1,0 +1,18 @@
+name: Android diagnostics
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
