@@ -10,8 +10,14 @@ PHASE_0_AWAITING_DEVICE_VALIDATION
 - `apksigner verify app/build/outputs/apk/debug/app-debug.apk` succeeded. `aapt dump permissions app/build/outputs/apk/debug/app-debug.apk` showed scan, connect and AndroidX's app-private receiver permission only. No personal data in the build.
 - `adb devices` found zero devices. No emulator executable or KVM device. No UI, radio, strap, coexistence or Health Connect runtime validation. Hosted CI is a separate run.
 
-Next: follow [phone validation](device.md) and bring back only the sanitized checklist. Resolve any Push or reconnect failures before history work. Recheck blocked primary documentation in [research](research.md) with permitted network access. Do not enable companion replacement. Use [the history decision](architecture.md) to gate a later read-only trial.
+Next: follow [phone validation](device.md) and share the automatically saved diagnostic .txt report. Resolve any Push or reconnect failures before history work. Recheck blocked primary documentation in [research](research.md) with permitted network access. Do not enable companion replacement. Use [the history decision](architecture.md) to gate a later read-only trial.
 
 ## Phase 0.1 · APK delivery
 
 The local offline Gradle build, test and lint tasks succeeded. The checksum step accepted the built APK and rejected a missing file. Use the successful branch push run for the reviewed commit to obtain the seven-day ZIP per [phone instructions](device.md). PR checks run without publication. Verify each download independently because CI signs each build with a temporary debug key. No application changes or physical results.
+
+## Phase 0.2 · Automatic technical reports
+
+User requested Stop → saved .txt → Share with no manual checklist. App 0.2 saves allowlisted counters, relative event timing, protocol outcome codes and availability flags before clearing health readings. Failed attempts and lifecycle stops also save, once per attempt. Reports persist across app restarts, with at most ten retained; the latest is shared using a narrowly scoped FileProvider and temporary read permission. No new storage or Internet permissions. No health values, names, IDs, wall-clock timestamps, packets or free-text errors are serialized. Zepp coexistence and peripheral release remain unverified.
+
+Added synthetic JVM tests for report content, no-sample interpretation, gap episodes, reconnect summaries, bounded events, private-file persistence/retention, ordering and storage failure. This editing environment has no Android SDK/compiler; build, unit tests and lint must pass in hosted CI before handing over the new APK. Phone installation and the Android share flow still require a physical-device test.

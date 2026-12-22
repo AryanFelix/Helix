@@ -23,6 +23,12 @@ The local APK is `app/build/outputs/apk/debug/app-debug.apk`. Follow the [phone 
 
 Gradle 8.11.1 (checksum pinned), Android Gradle plugin 8.9.2 and Kotlin/Compose compiler 2.1.20 target Java 17 and SDK 35. API 33+ keeps the value-bearing BLE callbacks and descriptor write API on a single code path. Activity Compose 1.10.1 hosts Material 3 1.3.2. Android handles BLE directly. JUnit 4.13.2 is test-only.
 
-Only Nearby devices scanning and connection are requested. No location inference, Internet permission, account, database, analytics, export or background service. Backups and screenshots are disabled. Stop clears session memory. Do not use as a medical monitor.
+## Test and share the result
+
+Enable Heart Rate Push in Zepp, open Helix, tap Start and select your strap. Keep the app visible for about two minutes, then tap **Stop**. A plain-text diagnostic report saves automatically. Tap **Share report (.txt)** and choose the app or chat where you want to send it. No typed checklist, storage permission, folder picker or manual export is needed. Failed attempts and leaving the app also save a report. The latest report remains available after reopening Helix.
+
+Reports contain app/Android API versions, relative elapsed times, technical outcome codes, counts, gaps/retries and whether RR/battery data was available. They exclude health readings, RR values, battery percentages, device names and identifiers, wall-clock times, packets and free-text logs. The reports cannot automatically establish Zepp coexistence or the selected device's identity.
+
+Only Nearby devices scanning and connection are requested. No location inference, Internet permission, account, health database, analytics or background service. Backups and screenshots are disabled. Stop clears health readings from memory after recording the technical outcomes. Up to ten sanitized .txt reports remain in private app storage, excluded from backups; sharing grants temporary read access to the chosen receiver. Uninstalling Helix removes its local reports, but cannot retract copies already shared. Do not use as a medical monitor.
 
 [Evidence and capability matrix](docs/research.md) · [Architecture and roadmap](docs/architecture.md) · [Handover](docs/status.md)
