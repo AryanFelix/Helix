@@ -4,14 +4,14 @@ import java.io.File
 import java.io.IOException
 
 enum class EndReason {
-    USER_STOPPED, APP_HIDDEN, PERMISSION_DENIED, PERMISSION_REVOKED,
+    USER_STOPPED, NOTIFICATION_STOPPED, INTERRUPTED, SERVICE_UNAVAILABLE, PERMISSION_DENIED, PERMISSION_REVOKED,
     BLUETOOTH_UNAVAILABLE, BLUETOOTH_OFF, SCAN_FAILED, SCAN_TIMEOUT,
     CONNECTION_UNAVAILABLE, NOTIFICATIONS_UNAVAILABLE, SUBSCRIPTION_FAILED,
     RETRY_LIMIT
 }
 
 enum class DiagnosticEvent {
-    SCAN_STARTED, SCAN_FINISHED, SCAN_FAILED, DEVICE_SELECTED,
+    ACTIVITY_HIDDEN, ACTIVITY_VISIBLE, SCAN_STARTED, SCAN_FINISHED, SCAN_FAILED, DEVICE_SELECTED,
     CONNECTION_ATTEMPT, LINK_CONNECTED, LINK_LOST, CONNECTION_FAILED, SETUP_TIMEOUT,
     DISCOVERY_FAILED, SERVICES_DISCOVERED, SUBSCRIPTION_RESULT, BATTERY_RESULT
 }
@@ -45,6 +45,18 @@ class DiagnosticReport(private val began: Long) {
     private var links = 0
     private var subscriptions = 0
     private var packets = 0L
+    private var visible = true
+    private var hiddenPackets = 0L
+    private var hides = 0
+    private var returns = 0
+
+    fun visibility(shown: Boolean, now: Long) {
+        if (visible == shown) return
+        visible = shown
+        if (shown) returns++ else hides++
+        event(if (shown) DiagnosticEvent.ACTIVITY_VISIBLE else DiagnosticEvent.ACTIVITY_HIDDEN, now)
+    }
+
     private var malformed = 0L
     private var rrSeen = false
     private var battery = BatteryOutcome.UNTESTED
@@ -105,6 +117,7 @@ class DiagnosticReport(private val began: Long) {
         fresh = fresh || quality(true, processed - now) == Quality.FRESH
         observe(now)
         packets++
+        if (!visible) hiddenPackets++
         rrSeen = rrSeen || rrPresent
         silenceAnchor = now
         inGap = false
@@ -124,9 +137,13 @@ class DiagnosticReport(private val began: Long) {
     fun render(now: Long, reason: EndReason, androidApi: Int): String {
         observe(now)
         return buildString {
-            appendLine("Helix diagnostic report · schema 2 · app 0.2")
+            appendLine("Helix diagnostic report · schema 3 · app 0.3")
             appendLine("Android API: $androidApi")
             appendLine("End reason: ${reason.name}")
+            appendLine("Interrupted/incomplete: ${reason == EndReason.INTERRUPTED}")
+            appendLine("Activity hidden transitions: $hides")
+            appendLine("Activity visible transitions: $returns")
+            appendLine("Valid measurements while Activity hidden: $hiddenPackets")
             appendLine("Attempt duration seconds: ${(now - began).coerceAtLeast(0) / 1000}")
             appendLine("Any device discovered: ${if (scanStarted) foundDevice.toString() else "not assessed"}")
             appendLine("Device selected: $selected")
@@ -143,7 +160,8 @@ class DiagnosticReport(private val began: Long) {
             appendLine("Subscriptions after first: ${(subscriptions - 1).coerceAtLeast(0)}")
             appendLine("Silence periods of at least 10 seconds while subscribed: $gapCount")
             appendLine("Longest observed silence while subscribed milliseconds: $maxSilence")
-            appendLine("Local cleanup requested: yes; peripheral release not independently verified")
+            if (reason == EndReason.INTERRUPTED) appendLine("Partial checkpoint only. Cleanup unknown.")
+            else appendLine("Local cleanup requested. Peripheral release not independently verified.")
             appendLine("Zepp coexistence: not assessed automatically")
             appendLine("Selected device identity: not independently verified")
             appendLine("No heart-rate/RR values, battery percentage, names, identifiers, wall-clock times, raw packets or free-text logs are included.")
@@ -163,7 +181,10 @@ class ReportStore(private val directory: File) {
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Report directory unavailable")
         val pending = File.createTempFile("pending-", ".tmp", directory)
         try {
-            pending.writeText(text, Charsets.UTF_8)
+            pending.outputStream().use {
+                it.write(text.toByteArray())
+                it.fd.sync()
+            }
             val existing = reports().sortedByDescending { sequence(it) }
             val last = existing.firstOrNull()?.let(::sequence) ?: 0L
             if (last == Long.MAX_VALUE) throw IOException("Report sequence exhausted")
@@ -171,7 +192,7 @@ class ReportStore(private val directory: File) {
             val target = File(directory, "helix-diagnostic-${next.toString().padStart(6, '0')}.txt")
             // Fail closed if retention cannot be enforced. Always preserve the latest file.
             existing.drop(9).forEach { java.nio.file.Files.delete(it.toPath()) }
-            java.nio.file.Files.move(pending.toPath(), target.toPath())
+            java.nio.file.Files.move(pending.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
             return target
         } finally {
             pending.delete()

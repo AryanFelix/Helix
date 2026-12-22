@@ -27,3 +27,15 @@ Added synthetic JVM tests for report content, no-sample interpretation, gap epis
 Schema 2 freezes technical outcomes once before clearing the session. A later lifecycle stop cannot replace that snapshot. Connection failures and discovery errors have distinct events. Battery checks distinguish unavailable, untested, pending, failure and observed success. A delayed packet no longer implies fresh data. Subscription setup cancels only its timeout. Storage listing and pruning errors fail explicitly. See [phone validation](device.md) for sharing and recovery.
 
 Confirmed locally with JDK 17 and Android SDK 35 after resolving the AndroidX dependency online. `./gradlew --offline clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` passed with 18 synthetic tests (14 diagnostic, four measurement), zero skips and clean lint. Local APK signature and permissions checked. Source and merged manifest review confirm a private reports-only FileProvider, temporary URI read grant, backup exclusions and no Internet or storage permission. No connected devices. Android chooser delivery, process restart, storage pressure, BLE behavior and Zepp coexistence still require device testing.
+
+## Phase 0.3 · Background trial handover
+
+The earlier short user trial supports live notification feasibility only. No user report or raw measurements belong here. The next gate is [the Samsung background and report trial](device.md).
+
+**Confirmed** by review of 0108073. Activity.onStop finalized the attempt, and the Activity owned BLE and freshness monitoring. A successful file could be hidden by an active scan or scrolled device list. A failed save dropped the frozen snapshot. Neither condition establishes the cause of the user's missing report. Synthetic tests now separate a failed write from a durable file awaiting UI delivery, verify retry, restore the latest file, and simulate interruption on either side of report publication.
+
+The started service owns the session and notification. The Activity observes that same state and reports visibility only. Share and storage retry controls sit outside the device list. Local tests use Robolectric API 35 for simulated Android lifecycle, Stop actions, foreground removal and provider attachment access. The service is non-sticky. A recovered checkpoint is incomplete and should never be treated as a clean Stop.
+
+Device checks remain for Samsung screen-off continuity, notification controls and denial, delivery to a real receiver, force-stop recovery and Zepp coexistence. Keep current pairing and default power settings. Do not infer continuous sampling from hidden counts alone.
+
+Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` with 25 tests passed, zero failures or skips and no lint issues. APK signature and manifest permissions checked. ADB found zero devices.

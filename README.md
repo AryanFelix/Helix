@@ -1,8 +1,8 @@
 # Helix · Phase 0
 
-**Install → Start → test → Stop → Share report (.txt)**
+**Install → Start → select strap → switch apps or lock phone → return → Stop → Share report (.txt)**
 
-Can the Amazfit Helio Strap deliver usable heart rate to an Android phone while Zepp stays installed? This foreground diagnostic tests that question. **No phone or strap results yet.**
+Can the Amazfit Helio Strap deliver usable heart rate to an Android phone while Zepp stays installed? A short user trial showed live data. Background continuity and longer sessions still need device validation.
 
 ## Install on Samsung without building
 
@@ -27,10 +27,10 @@ Gradle 8.11.1 (checksum pinned), Android Gradle plugin 8.9.2 and Kotlin/Compose 
 
 ## Test and share the result
 
-Enable Heart Rate Push in Zepp, open Helix, tap Start and select your strap. Keep the app visible for about two minutes, then tap **Stop**. A plain-text diagnostic report saves automatically. Tap **Share report (.txt)** and choose the app or chat where you want to send it. No typed checklist, storage permission, folder picker or manual export is needed. Failed attempts and leaving the app also save a report. The latest report remains available after reopening Helix.
+Enable Heart Rate Push in Zepp, open Helix, tap Start and select your strap. Once connected, switch apps or lock the phone. Return to Helix and tap **Stop**, or use **Stop and save** in the notification. A plain-text diagnostic report saves automatically. Tap **Share report (.txt)** and choose the app or chat where you want to send it. No typed checklist, storage permission, folder picker or manual export is needed. Failed attempts also save a report. An interrupted process can leave a clearly marked partial report from its last checkpoint. The latest report remains available after reopening Helix.
 
 Reports contain app/Android API versions, relative elapsed times, technical outcome codes, counts, gaps/retries and whether RR/battery data was available. They exclude health readings, RR values, battery percentages, device names and identifiers, wall-clock times, packets and free-text logs. The reports cannot automatically establish Zepp coexistence or the selected device's identity.
 
-Only Nearby devices scanning and connection are requested. No location inference, Internet permission, account, health database, analytics or background service. Backups and screenshots are disabled. Stop clears health readings from memory after recording the technical outcomes. Up to ten sanitized .txt reports remain in private app storage, excluded from backups; sharing grants temporary read access to the chosen receiver. Uninstalling Helix removes its local reports, but cannot retract copies already shared. Do not use as a medical monitor.
+Nearby devices access is required. A connected-device foreground service runs during the test. Notification permission is optional and makes the Stop action accessible outside Helix. No location inference, Internet permission, account, health database or analytics. Backups and screenshots are disabled. Stop clears health readings from memory after recording the technical outcomes. Up to ten sanitized .txt reports remain in private app storage, excluded from backups; sharing grants temporary read access to the chosen receiver. Uninstalling Helix removes its local reports, but cannot retract copies already shared. Do not use as a medical monitor.
 
 [Evidence and capability matrix](docs/research.md) · [Architecture and roadmap](docs/architecture.md) · [Handover](docs/status.md)

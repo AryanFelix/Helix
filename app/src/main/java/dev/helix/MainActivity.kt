@@ -6,7 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
-import android.os.SystemClock.elapsedRealtime
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.app.NotificationManager
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -18,25 +20,37 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
-    private val session by lazy { Session(this) }
+    private val app get() = application as HelixApp
     private val required = arrayOf(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
-    private var requested = false
-    private val permission = registerForActivityResult(RequestMultiplePermissions()) { result ->
-        if (requested) {
-            requested = false
-            if (required.all { result[it] == true }) session.start()
-            else session.permissionDenied()
+    private var notificationsEnabled by mutableStateOf(true)
+    private val permission = registerForActivityResult(RequestMultiplePermissions()) {
+        updateNotifications()
+        if (!app.visible || app.session != null || app.starting || app.reports.busy || app.reports.error)
+            return@registerForActivityResult
+        if (!required.all { checkSelfPermission(it) == PERMISSION_GRANTED }) {
+            app.failed(EndReason.PERMISSION_DENIED, "Allow Nearby devices in Settings to scan.")
+            return@registerForActivityResult
         }
+        app.starting = true
+        try {
+            startForegroundService(Intent(this, CollectionService::class.java).setAction(CollectionService.START))
+        } catch (_: IllegalStateException) {
+            app.failed(EndReason.SERVICE_UNAVAILABLE, "Keep Helix open while starting and retry.")
+        } catch (_: SecurityException) {
+            app.failed(EndReason.SERVICE_UNAVAILABLE, "Service unavailable. Check permissions.")
+        }
+    }
+
+    private fun updateNotifications() {
+        notificationsEnabled = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,24 +59,32 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF74E2C2))) {
                 Surface(Modifier.fillMaxSize()) {
-                    Diagnostic(session, start = {
-                        requested = true
-                        permission.launch(required)
-                    }, share = { shareReport() })
+                    Diagnostic(app, notificationsEnabled,
+                        start = { permission.launch(required + POST_NOTIFICATIONS) },
+                        share = ::shareReport)
                 }
             }
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        app.visibility(true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateNotifications()
+    }
+
     override fun onStop() {
-        requested = false
-        session.stop(reason = EndReason.APP_HIDDEN)
+        app.visibility(false)
         super.onStop()
     }
 
-    private fun shareReport() {
+    internal fun shareReport() {
         try {
-            val file = session.latestReport
+            val file = app.reports.latest
             if (file == null || !file.isFile || !file.canRead()) {
                 Toast.makeText(this, "Saved report unavailable. Please repeat the test.", Toast.LENGTH_LONG).show()
                 return
@@ -88,53 +110,47 @@ class MainActivity : ComponentActivity() {
 private val clock = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
 
 @Composable
-private fun Diagnostic(session: Session, start: () -> Unit, share: () -> Unit) {
-    val view = LocalView.current
-    DisposableEffect(session.active) {
-        view.keepScreenOn = session.active
-        onDispose { view.keepScreenOn = false }
-    }
-    var now by remember { mutableLongStateOf(elapsedRealtime()) }
-    LaunchedEffect(session.active) {
-        while (session.active) {
-            now = elapsedRealtime()
-            session.checkRadio()
-            delay(500)
-        }
-    }
-    val last = session.sample
+private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -> Unit, share: () -> Unit) {
+    val session = app.session
+    val reports = app.reports
+    val now = session?.now ?: 0L
+    val last = session?.sample
     val age = last?.let { (now - it.elapsed).coerceAtLeast(0) }
-    val state = quality(session.streaming, age)
+    val state = session?.freshness ?: Quality.DISCONNECTED
     val current = last?.reading?.takeIf { state == Quality.FRESH }
-    val seconds = session.started?.let { (now - it).coerceAtLeast(0) / 1000 } ?: 0
+    val seconds = session?.started?.let { (now - it).coerceAtLeast(0) / 1000 } ?: 0
     val type = MaterialTheme.typography
     Column(Modifier.safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Helix  /  Live check", style = type.titleLarge)
-        Text(session.status, color = MaterialTheme.colorScheme.primary)
+        Text(session?.status ?: app.status, color = MaterialTheme.colorScheme.primary)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(start, Modifier.weight(1f), enabled = !session.active) { Text("Start") }
-            OutlinedButton({ session.stop() }, Modifier.weight(1f), enabled = session.active) { Text("Stop") }
+            Button(start, Modifier.weight(1f), enabled = session == null && !app.starting && !reports.busy && !reports.error) { Text("Start") }
+            OutlinedButton({ session?.stop() }, Modifier.weight(1f), enabled = session?.active == true) { Text("Stop") }
+        }
+        // Keep delivery controls outside the scrolling device list, even after a long scan.
+        when {
+            reports.busy -> Text("Preparing report…")
+            reports.error -> {
+                Text("Report storage failed. Check free space, then retry before starting again.")
+                Button(onClick = reports::retry) { Text("Retry report storage") }
+            }
+            session == null && reports.latest != null -> {
+                Text(if (reports.incomplete) "Interrupted · incomplete report recovered."
+                    else "Latest technical report saved. No health readings or device identifiers.")
+                Button(share, Modifier.fillMaxWidth()) { Text("Share report (.txt)") }
+            }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!session.active && (session.latestReport != null || session.reportNotice != null)) {
-                item {
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(session.reportNotice ?: "Your latest diagnostic report is saved.")
-                            Text("Technical outcomes only. No health readings or device identifiers.")
-                            if (session.latestReport != null) {
-                                Button(share, Modifier.fillMaxWidth()) { Text("Share report (.txt)") }
-                            }
-                        }
-                    }
-                }
+            if (reports.checkpointFailed) item { Text("Checkpoint failed. Stop and save before closing.") }
+            if (!notificationsEnabled) item {
+                Text("Notifications off. Collection can continue. Return here to stop.")
             }
             item {
                 Text("In Zepp, open Device → Helio Strap → Health Monitoring → Heart Rate Push. Enable it, then start and select your strap.")
                 Spacer(Modifier.height(8.dp))
-                Text("Keep Helix visible. Stop automatically saves a .txt diagnostic report; tap Share report afterward. Health readings are not saved. Leaving the app also stops and saves the attempt.")
+                Text("After connecting, switch apps or lock the phone. Return and tap Stop to save a technical report. Health readings are never saved.")
             }
-            items(session.choices) { choice ->
+            if (session != null) items(session.choices) { choice ->
                 OutlinedButton({ session.select(choice) }, Modifier.fillMaxWidth()) { Text(choice.label) }
             }
             item {
@@ -154,8 +170,8 @@ private fun Diagnostic(session: Session, start: () -> Unit, share: () -> Unit) {
                         Text("Sample age · ${age?.let { "${it / 1000} s" } ?: "—"}")
                         HorizontalDivider()
                         Text("Session · ${seconds / 60}m ${seconds % 60}s")
-                        Text("Samples · ${session.count}")
-                        Text("Battery at connection · ${session.battery?.let { "$it%" } ?: "unavailable"}")
+                        Text("Samples · ${session?.count ?: 0}")
+                        Text("Battery at connection · ${session?.battery?.let { "$it%" } ?: "unavailable"}")
                     }
                 }
             }

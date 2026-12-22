@@ -1,6 +1,6 @@
 # Galaxy S25 Plus · Private phone test
 
-**Install → Start → test → Stop → Share report (.txt)**
+**Install → Start → select strap → switch apps or lock phone → return → Stop → Share report (.txt)**
 
 1. Confirm the actual OS under Settings → About phone → Software information. Android 17 is user-reported. If using ADB on a trusted computer, optionally confirm API level using `adb shell getprop ro.build.version.sdk`. Note firmware locally in Zepp. Do not share serials or screenshots.
 2. Sign in to GitHub. Open [Android diagnostics](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush) and select a green **push** run on `phase-0/data-access` matching the reviewed commit. Under **Artifacts** download `helix-<commit>-apk-sha256-<digest>` within seven days.
@@ -12,13 +12,19 @@
 
 3. Enable **Heart Rate Push** (or **Heart Rate Broadcast**) in Zepp under Device → Helio Strap → Health Monitoring. Keep the existing pairing.
 4. Open Helix, tap **Start**, allow Nearby devices if prompted and select your strap.
-5. Keep Helix visible for about two minutes, then tap **Stop**. It automatically saves a technical .txt report. If the attempt fails or you leave the app, it saves that outcome too.
+5. Allow notifications for convenient controls, or stop inside Helix if denied. Wait for Connected before locking the phone. Use another app or lock the screen for a few minutes. Return to Helix and tap **Stop**, or tap **Stop and save** in the notification. Wait for the saved message.
 6. Tap **Share report (.txt)** and choose the app/chat where you want to send it. There is no checklist to type, folder to select or separate export step. Reopening Helix retains access to the latest saved report.
 
 The report excludes heart-rate and RR values, battery percentages, device names and identifiers, wall-clock times, raw packets and free-text logs. Its fixed fields include app/Android API versions, relative duration, scan/connection/subscription outcomes, received/malformed counts, RR/battery availability, gap episodes and retries. Up to ten reports remain in private, backup-excluded storage. Sharing grants temporary access to that file; copies sent to other apps follow those apps' retention rules.
 
 A report describes observed software outcomes. It cannot independently prove which strap was selected, whether Zepp was open, whether the peripheral released its connection, or why a reading stopped. RR is unassessed until a valid measurement arrives. Absence refers only to received packets. Battery UNTESTED means no check ran. NOT_EXPOSED means discovery found no standard battery characteristic. NO_RESULT means a request started without a completed result. Other errors are separate. PRESENT means at least one valid read, even across retries.
 
-If saving fails, check free space and repeat the test. After reopening, the last successfully saved report can belong to an earlier attempt. Share only with a trusted recipient. Do not send raw Bluetooth or system logs. Keep reports out of the public repository.
+If saving fails, free space and tap **Retry report storage** before closing Helix. The latest saved file is private and appears inside Helix, not in Downloads. Share only with a trusted recipient. Do not send raw Bluetooth or system logs. Keep reports out of the public repository.
 
-For phone validation, cancel the share sheet once, reopen Helix and share again. Confirm that the recipient can open a .txt attachment with the original end reason. Try a denied permission or timed-out scan separately. Confirm that the new report describes the failure. Then test a visible 30-minute session, range loss/reconnection and Zepp coexistence. Overnight history, other firmware and battery impact remain later work.
+For phone validation, cancel the share sheet once, reopen Helix and share again. Confirm that the recipient can open a .txt attachment with the original end reason. Try a denied permission or timed-out scan separately. Confirm that the new report describes the failure. Then test a 30-minute background session, range loss/reconnection and Zepp coexistence. Overnight history, other firmware and battery impact remain later work.
+
+## What to expect
+
+The technical report includes visibility transitions and counts of valid notifications processed while Helix was hidden. These do not distinguish locking from switching apps or prove continuous delivery. Try the second Stop option in a separate session. To check interruption recovery, optionally use Android Settings → Apps → Helix → Force stop during a separate test after at least 20 seconds. Reopen Helix and expect an incomplete report and no automatic scan. Uninstalling or clearing app data deletes local reports.
+
+Samsung sleeping-app policies, radio loss and Android process termination can interrupt delivery. Start with default battery settings. No exemption is required. With notification permission denied, Android may show the service only in the active apps manager. Its system Stop control can kill the process without a final save. Use Helix Stop for a complete report.

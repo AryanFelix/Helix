@@ -9,8 +9,6 @@ import android.os.Looper
 import android.os.Build
 import android.os.SystemClock.elapsedRealtime
 import androidx.compose.runtime.*
-import java.io.File
-import java.io.IOException
 import java.util.UUID
 
 private fun uuid(short: String) = UUID.fromString("0000$short-0000-1000-8000-00805f9b34fb")
@@ -24,7 +22,11 @@ data class Candidate(val device: BluetoothDevice, val label: String)
 // Start is permission gated. Revocation during a session is handled by guarded/cleanup.
 // Confine state and BLE operations to the main thread, rejecting obsolete callbacks.
 @SuppressLint("MissingPermission")
-class Session(private val context: Context) {
+class Session(
+    private val context: Context,
+    private val reports: ReportDelivery,
+    private val finalized: (String) -> Unit
+) {
     private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
     private val main = Handler(Looper.getMainLooper())
     private var scan: ScanCallback? = null
@@ -33,19 +35,21 @@ class Session(private val context: Context) {
     private val attempt = ReportAttempt()
     private val diagnostic get() = attempt.current
     private val setupTimer = Any()
-    private val reportStore = ReportStore(File(context.filesDir, "reports"))
-    var latestReport by mutableStateOf<File?>(null)
+    private var nextCheckpoint = 0L
+    var now by mutableLongStateOf(elapsedRealtime())
         private set
-    var reportNotice by mutableStateOf<String?>(null)
-        private set
-    init {
-        try {
-            latestReport = reportStore.latest()
-        } catch (_: IOException) {
-            reportNotice = "Saved reports could not be opened."
-        } catch (_: SecurityException) {
-            reportNotice = "App storage is unavailable."
-        }
+    val freshness get() = quality(streaming, sample?.let { now - it.elapsed })
+
+    fun visibility(shown: Boolean) {
+        diagnostic?.visibility(shown, elapsedRealtime())
+        checkpoint()
+    }
+
+    private fun checkpoint() {
+        val at = elapsedRealtime()
+        val text = diagnostic?.render(at, EndReason.INTERRUPTED, Build.VERSION.SDK_INT) ?: return
+        reports.checkpoint(text)
+        nextCheckpoint = at + 15_000
     }
 
     val choices = mutableStateListOf<Candidate>()
@@ -67,15 +71,11 @@ class Session(private val context: Context) {
         }
     }
 
-    fun permissionDenied() {
+    fun start(visible: Boolean) {
+        if (active) return
         attempt.begin(elapsedRealtime())
-        stop("Nearby devices denied. Allow in app settings to scan.", EndReason.PERMISSION_DENIED)
-    }
-
-    fun start() {
-        stop()
-        attempt.begin(elapsedRealtime())
-        reportNotice = null
+        diagnostic?.visibility(visible, elapsedRealtime())
+        checkpoint()
         guarded {
             val scanner = adapter?.bluetoothLeScanner
                 ?: return@guarded stop("Turn on Bluetooth on a BLE-capable phone.", EndReason.BLUETOOTH_UNAVAILABLE)
@@ -101,6 +101,7 @@ class Session(private val context: Context) {
             }
             scan = callback
             scanner.startScan(callback)
+            checkpoint()
             main.postDelayed({
                 endScan()
                 diagnostic?.event(DiagnosticEvent.SCAN_FINISHED, elapsedRealtime())
@@ -148,26 +149,20 @@ class Session(private val context: Context) {
         started = null
         count = 0
         status = message
-        try {
-            latestReport = reportStore.save(snapshot)
-            reportNotice = "Report saved. Tap Share report to send the .txt file."
-        } catch (_: IOException) {
-            latestReport = null
-            reportNotice = "Report could not be saved. Check free storage and try again."
-        } catch (_: SecurityException) {
-            latestReport = null
-            reportNotice = "Report could not be saved. App storage is unavailable."
-        }
+        reports.save(snapshot) { finalized(message) }
     }
 
-    fun checkRadio() = guarded {
-        diagnostic?.observe(elapsedRealtime())
+    fun tick() = guarded {
+        now = elapsedRealtime()
+        diagnostic?.observe(now)
+        if (now >= nextCheckpoint) checkpoint()
         if (active && adapter?.isEnabled != true) stop("Bluetooth off. Turn it on and restart.", EndReason.BLUETOOTH_OFF)
     }
 
     private fun connect(device: BluetoothDevice): Unit = guarded {
         status = "Connecting…"
         diagnostic?.event(DiagnosticEvent.CONNECTION_ATTEMPT, elapsedRealtime())
+        checkpoint()
         gatt = device.connectGatt(context, false, callbacks, BluetoothDevice.TRANSPORT_LE)
         if (gatt == null) stop("Connection unavailable.", EndReason.CONNECTION_UNAVAILABLE)
         else main.postDelayed({
@@ -179,6 +174,7 @@ class Session(private val context: Context) {
     private fun lost(device: BluetoothDevice) {
         release()
         if (retries >= 2) return stop("Disconnected. Retry limit reached.", EndReason.RETRY_LIMIT)
+        checkpoint()
         retries++
         status = "Disconnected · retry $retries of 2"
         main.postDelayed({ connect(device) }, retries * 3000L)
@@ -227,6 +223,7 @@ class Session(private val context: Context) {
             main.removeCallbacksAndMessages(setupTimer)
             streaming = true
             diagnostic?.subscribed(elapsedRealtime())
+            checkpoint()
             status = "Connected · subscribed"
             // Serialize GATT requests. Battery is optional and read once per subscription.
             val level = g.getService(uuid("180f"))?.getCharacteristic(batteryLevel)
@@ -266,6 +263,7 @@ class Session(private val context: Context) {
                         diagnostic?.measurement(received, reading.rrMillis.isNotEmpty(), elapsedRealtime())
                         sample = Sample(reading, received, wall)
                         count++
+                        if (count == 1L) checkpoint()
                     }
                 }
             }

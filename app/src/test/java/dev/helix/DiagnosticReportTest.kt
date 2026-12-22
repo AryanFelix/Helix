@@ -64,7 +64,7 @@ class DiagnosticReportTest {
     @Test fun silenceBeforeFirstSampleAndAtStopIsIncluded() {
         val report = DiagnosticReport(0)
         report.subscribed(2000)
-        val text = report.render(12_000, EndReason.APP_HIDDEN, 35)
+        val text = report.render(12_000, EndReason.INTERRUPTED, 35)
         assertTrue(text.contains("Silence periods of at least 10 seconds while subscribed: 1"))
         assertTrue(text.contains("Longest observed silence while subscribed milliseconds: 10000"))
         assertTrue(text.contains("Valid measurements received: 0"))
@@ -116,7 +116,7 @@ class DiagnosticReportTest {
         val text = requireNotNull(attempt.finish(500, EndReason.USER_STOPPED, 35))
         report.measurement(600, true) // A late callback cannot mutate the completed text.
         val saved = ReportStore(dir).save(text)
-        repeat(2) { assertNull(attempt.finish(700, EndReason.APP_HIDDEN, 35)) }
+        repeat(2) { assertNull(attempt.finish(700, EndReason.INTERRUPTED, 35)) }
         assertEquals(saved, ReportStore(dir).latest())
         assertTrue(saved.readText().contains("End reason: USER_STOPPED"))
         assertTrue(text.contains("RR availability: absent in received measurements"))
@@ -128,14 +128,14 @@ class DiagnosticReportTest {
         val attempt = ReportAttempt()
         attempt.begin(0)
         attempt.current!!.batteryOutcome(BatteryOutcome.PRESENT)
-        attempt.finish(10, EndReason.APP_HIDDEN, 35)
+        attempt.finish(10, EndReason.INTERRUPTED, 35)
         attempt.begin(20)
         val failure = requireNotNull(attempt.finish(21, EndReason.PERMISSION_DENIED, 35))
         val file = ReportStore(temp.newFolder()).save(failure)
         assertTrue(file.readText().contains("End reason: PERMISSION_DENIED"))
         assertTrue(failure.contains("Any device discovered: not assessed"))
         assertTrue(failure.contains("latest check): UNTESTED"))
-        assertNull(attempt.finish(25, EndReason.APP_HIDDEN, 35))
+        assertNull(attempt.finish(25, EndReason.INTERRUPTED, 35))
     }
 
     @Test fun batteryDistinguishesAbsentPendingAndFailureAndKeepsObservedSuccess() {
