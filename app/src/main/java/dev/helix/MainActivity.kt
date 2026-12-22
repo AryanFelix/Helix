@@ -131,7 +131,8 @@ private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -
     val seconds = session?.started?.let { (now - it).coerceAtLeast(0) / 1000 } ?: 0
     val type = MaterialTheme.typography
     Column(Modifier.safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Helix  /  Live check", style = type.titleLarge)
+        Text("Helix  /  Dashboard", style = type.titleLarge)
+        if (session != null) Text("Live · ${current?.bpm ?: "—"} bpm · ${state.name}", style = type.titleMedium)
         Text(session?.status ?: app.status, color = MaterialTheme.colorScheme.primary)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(start, Modifier.weight(1f), enabled = session == null && !app.starting && !reports.busy && !reports.error) { Text("Start") }
@@ -155,16 +156,17 @@ private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Health Connect · history", style = type.titleMedium)
-                        Text("Check seven days of records. Only counts, day coverage, writer categories and technical results are saved. Keep Helix visible during this check.")
+                        Text("Zepp sync determines freshness. Seven days of health summaries are saved privately. Keep Helix visible while refreshing.")
                         if (history.message.isNotEmpty()) Text(history.message)
                         if (history.busy) OutlinedButton(history::cancel) { Text("Cancel check") }
                         else {
-                            Button(checkHistory) { Text("Check history") }
+                            Button(checkHistory) { Text("Refresh history") }
                             if (history.file != null) OutlinedButton(shareHistory) { Text("Share history report (.txt)") }
                         }
                     }
                 }
             }
+            if (session == null) item { Dashboard(history) }
             if (reports.checkpointFailed) item { Text("Checkpoint failed. Stop and save before closing.") }
             if (!notificationsEnabled) item {
                 Text("Notifications off. Collection can continue. Return here to stop.")
@@ -172,7 +174,7 @@ private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -
             item {
                 Text("In Zepp, open Device → Helio Strap → Health Monitoring → Heart Rate Push. Enable it, then start and select your strap.")
                 Spacer(Modifier.height(8.dp))
-                Text("After connecting, switch apps or lock the phone. Return and tap Stop to save a technical report. Health readings are never saved.")
+                Text("After connecting, switch apps or lock the phone. Return and tap Stop to save a technical report. Live readings stay in memory.")
             }
             if (session != null) items(session.choices) { choice ->
                 OutlinedButton({ session.select(choice) }, Modifier.fillMaxWidth()) { Text(choice.label) }
@@ -199,6 +201,7 @@ private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -
                     }
                 }
             }
+            if (session != null) item { Dashboard(history) }
         }
     }
 }

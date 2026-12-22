@@ -1,6 +1,6 @@
 # Helix contributor instructions
 
-Helix is a personal, local-first Android companion for Amazfit Helio Strap. Phase 1A tests data access only. Keep Zepp usable. No private authentication, pairing changes, historical imports, scoring or medical claims.
+Helix is a personal, local-first Android companion for Amazfit Helio Strap. Phase 1B adds a local dashboard. Keep Zepp usable. No private authentication, pairing changes, scoring or medical claims.
 
 Use the current checkout and a phase branch. With JDK 17 and Android SDK 36, run
 `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`.
@@ -12,4 +12,4 @@ The user authorized automatic local .txt diagnostics on Stop and a user-driven S
 
 Phase 0.3 permits a user-started connectedDevice foreground service and one atomic, private sanitized checkpoint. Keep BLE, freshness monitoring and retries independent of the Activity. Track visibility counts only. Never auto-resume after process death. Keep reports and checkpoints out of CI and backups. Robolectric simulates lifecycle behavior and cannot establish screen-off data delivery.
 
-Phase 1A permits a visible, read-only seven-day Health Connect availability check and private summaries of record counts, days covered, coarse origin categories and technical outcomes. No raw packages, record IDs, health values, timestamps, write/delete, background or extended-history access. Preserve Bluetooth collection and sharing independently.
+Phase 1B authorizes a foreground seven-day read-only Health Connect refresh and private, backup-excluded SQLite storage of daily Zepp dashboard summaries and timing. Keep incomplete metric snapshots out of the cache and preserve the previous successful version. Keep live data separate. No health values, timestamps, raw origins or record IDs in logs, reports, tests using real data, Git or CI. No upstream writes, extended history or background health access.

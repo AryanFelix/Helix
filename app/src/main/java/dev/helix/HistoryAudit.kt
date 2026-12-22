@@ -9,10 +9,10 @@ enum class Writer { ZEPP, GADGETBRIDGE, PHONE_METADATA, OTHER_OR_UNKNOWN }
 enum class Provider { AVAILABLE, UNAVAILABLE, UPDATE_REQUIRED, ERROR }
 enum class Support { YES, NO, UNKNOWN }
 enum class Access { UNCHECKED, GRANTED, DENIED, REVOKED }
-enum class Outcome { NOT_RUN, COMPLETE, LIMIT, CANCELLED, TIMEOUT, API_ERROR, ACCESS_ERROR, UNSUPPORTED }
+enum class Outcome { NOT_RUN, COMPLETE, LIMIT, REPEATED_TOKEN, RATE_LIMIT, STORAGE_ERROR, CANCELLED, TIMEOUT, API_ERROR, ACCESS_ERROR, UNSUPPORTED }
 
 fun classify(origin: String, phone: Boolean): Writer = when (origin) {
-    "com.huami.watch.hmwatchmanager" -> Writer.ZEPP
+    ZEPP -> Writer.ZEPP
     "nodomain.freeyourgadget.gadgetbridge" -> Writer.GADGETBRIDGE
     else -> if (phone) Writer.PHONE_METADATA else Writer.OTHER_OR_UNKNOWN
 }
@@ -70,15 +70,21 @@ class HistoryAudit {
             var token: String? = null
             val outcome = try {
                 var pages = 0
+                val seen = mutableSetOf<String>()
                 do {
                     currentCoroutineContext().ensureActive()
                     val page = read(metric, token)
                     currentCoroutineContext().ensureActive()
                     page.entries.forEach { (if (it.stage) group.last() else row).observe(it) }
-                    token = page.next
                     pages++
+                    token = page.next
+                    if (token != null && !seen.add(token)) break
                 } while (token != null && pages < MAX_PAGES)
-                if (token == null) Outcome.COMPLETE else Outcome.LIMIT
+                when {
+                    token == null -> Outcome.COMPLETE
+                    seen.size < pages -> Outcome.REPEATED_TOKEN
+                    else -> Outcome.LIMIT
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: SecurityException) {
@@ -87,6 +93,9 @@ class HistoryAudit {
             } catch (_: UnsupportedOperationException) {
                 group.forEach { it.support = Support.NO }
                 Outcome.UNSUPPORTED
+            } catch (_: QuotaExceeded) {
+                unfinished(Outcome.RATE_LIMIT)
+                return
             } catch (_: Exception) {
                 Outcome.API_ERROR
             }
@@ -95,14 +104,15 @@ class HistoryAudit {
     }
 
     fun render() = buildString {
-        appendLine("Helix history availability · seven days · provider=$provider")
+        appendLine("Helix history import · Zepp filter · seven days · provider=$provider")
         appendLine("Counts are observations only. Incomplete queries cannot establish absence.")
         appendLine("Writer or phone metadata does not identify the wearable. STAGES counts stage entries.")
         rows.forEach { (metric, row) -> appendLine("${metric.name} ${row.summary()}") }
     }
 
     companion object {
-        const val MAX_PAGES = 10
-        const val PAGE_SIZE = 100
+        const val MAX_PAGES = 50
+        const val PAGE_SIZE = 1000
     }
 }
+class QuotaExceeded : Exception()

@@ -137,7 +137,7 @@ class DiagnosticReport(private val began: Long) {
     fun render(now: Long, reason: EndReason, androidApi: Int): String {
         observe(now)
         return buildString {
-            appendLine("Helix diagnostic report · schema 3 · app 1.0-audit")
+            appendLine("Helix diagnostic report · schema 3 · app 1.1")
             appendLine("Android API: $androidApi")
             appendLine("End reason: ${reason.name}")
             appendLine("Interrupted/incomplete: ${reason == EndReason.INTERRUPTED}")

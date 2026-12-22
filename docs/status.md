@@ -1,6 +1,6 @@
-# Handover · Phase 1A
+# Handover · Phase 1B
 
-PHASE_1A_AWAITING_HISTORY_VALIDATION
+PHASE_1B_AWAITING_DASHBOARD_VALIDATION
 
 2026-12-22 UTC. Initial checkout and remote had no commits or AGENTS.md. Empty baseline on main for review. All implementation belongs on phase-0/data-access.
 
@@ -45,3 +45,11 @@ Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTes
 **Confirmed** by a user-reported app 0.3 trial on API 37. In one roughly 33-minute session, valid notifications continued while Helix was hidden across multiple visibility changes. No malformed notifications, long gaps, retries or link losses were reported. Battery read succeeded. RR was absent in those measurements. User Stop and sharing succeeded. This does not establish universal screen-off reliability, battery efficiency or historical access. No user file is included.
 
 Clean build with JDK 17 and compile SDK 36, 30 synthetic and simulated tests passed, no lint issues. The APK has eight Health Connect read permissions. No Internet, history-extension, background health, write or delete access. Check actual grants, source attribution and availability on the phone using [the audit guide](history.md). Verify both saved reports after reopening. Defer import and scoring until provenance and coverage are known.
+
+## Phase 1B · Dashboard handover
+
+**Confirmed by user-reported Phase 1A audit.** Zepp wrote resting HR, sleep sessions and stages, oxygen saturation and records for HR, HRV and respiration. The latter three reached the old cap, so their full coverage was unknown. Steps had mixed writers. Skin temperature returned no records. Record counts do not establish totals, durations or measured values. Different day coverage for sleep and stages is possible. No phone report is included.
+
+The dashboard imports a seven-date projection. Verify repeated refresh after normal Zepp sync, compare only Zepp step totals, check overnight sleep and stage coverage, cancel a refresh, reopen offline and clear local data. Retest BLE and both report buttons. See [definitions](history.md) and [phone flow](device.md). No Phase 1B phone results yet.
+
+Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. All 36 synthetic and simulated tests passed with zero skips, lint found no issues and the debug APK signature verified.

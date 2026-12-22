@@ -21,6 +21,20 @@ class HistoryPrivacyActivity : ComponentActivity() {
 }
 
 class HistoryCheck(app: Application) : AndroidViewModel(app) {
+    var dashboard by mutableStateOf<Map<Metric, Pair<Series?, String>>>(emptyMap())
+        private set
+    private fun database() = DashboardDb(getApplication<Application>())
+    fun clear() {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { database().use { it.clear() } }.isSuccess }
+            if (ok) dashboard = emptyMap()
+            message = if (ok) "Dashboard cleared. Health Connect and technical reports unchanged." else "Could not clear dashboard."
+            busy = false
+        }
+    }
+
     private val store = ReportStore(File(app.filesDir, "reports"), history = true)
     private var client: HistoryClient? = null
     private var task: Job? = null
@@ -33,6 +47,9 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
+            busy = true
+            dashboard = withContext(Dispatchers.IO) { runCatching { database().use { it.load() } }.getOrDefault(emptyMap()) }
+            busy = false
             val previous = withContext(Dispatchers.IO) { runCatching { store.latest() }.getOrNull() }
             if (file == null) file = previous
         }
@@ -65,7 +82,11 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
         message = "Reading seven days…"
         task = viewModelScope.launch {
             val failure = try {
-                withTimeout(30_000) { withContext(Dispatchers.IO) { source.read() } }
+                withTimeout(120_000) {
+                    withContext(Dispatchers.IO) {
+                        source.read { label -> viewModelScope.launch { if (client === source) message = label } }
+                    }
+                }
                 null
             } catch (_: TimeoutCancellationException) { Outcome.TIMEOUT }
             catch (_: CancellationException) { Outcome.CANCELLED }
@@ -81,16 +102,32 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
         client = null
         val audit = source.audit
         failure?.let { audit.unfinished(it) }
-        val report = audit.render()
+
         withContext(NonCancellable) {
+            val states = audit.rows.filterKeys { it != Metric.STAGES }.mapValues { (_, row) ->
+                if (row.access == Access.DENIED) "DENIED" else row.outcome.name
+            }
+            val updated = withContext(Dispatchers.IO) {
+                runCatching {
+                    database().use { db ->
+                        db.replace(source.completed.filterKeys { states[it] == "COMPLETE" }, states)
+                        db.load()
+                    }
+                }.getOrNull()
+            }
+            if (updated != null) dashboard = updated
+            else audit.rows.values.filter { it.outcome == Outcome.COMPLETE }.forEach { it.outcome = Outcome.STORAGE_ERROR }
+            val report = audit.render()
             val saved = withContext(Dispatchers.IO) { runCatching { store.save(report) }.getOrNull() }
             if (saved != null) file = saved
             val completed = audit.rows.values.count { it.outcome == Outcome.COMPLETE }
             message = when {
+                updated == null -> "Dashboard storage error. Showing previous data."
                 saved == null -> "Save failed. Any report shown is from an earlier check."
                 audit.provider != Provider.AVAILABLE -> "Health Connect: ${audit.provider}. Report saved."
                 failure != null -> "${failure.name}. Partial report saved."
-                else -> "History saved · $completed of ${audit.rows.size} checks complete."
+                completed == audit.rows.size -> "Refresh complete · report saved."
+                else -> "Partial refresh · $completed of ${audit.rows.size} checks complete. See report."
             }
             busy = false
         }

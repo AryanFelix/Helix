@@ -47,6 +47,11 @@ class CollectionServiceTest {
         assertTrue(session.active)
         val stop = shadowOf(shadowOf(service).lastForegroundNotification.actions.last().actionIntent).savedIntent
         val check = androidx.lifecycle.ViewModelProvider(activity.get())[HistoryCheck::class.java]
+        for (i in 1..500) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (!check.busy) break
+            Thread.sleep(10)
+        }
         check.start { check.approved() }
         for (i in 1..500) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -107,4 +112,28 @@ class CollectionServiceTest {
 
     @Test fun appStopWinsOnce() = exercise(false)
     @Test fun notificationStopWinsOnce() = exercise(true)
+
+    @Test fun replacementIsIdempotentAndFailedTypesRetainPreviousData() {
+        val week = Week(java.time.Instant.parse("2025-03-10T12:00:00Z"), java.time.ZoneOffset.UTC)
+        val source = Candidates(week)
+        val at = week.start
+        source.put(ZEPP, "fake", at, listOf(Point(at, 101.0)))
+        val key = Metric.HRV
+        fun sync() = DashboardDb(app).use { db ->
+            db.replace(mapOf(key to source.series()), mapOf(key to "COMPLETE"))
+        }
+        repeat(2) { sync() }
+        source.put(ZEPP, "fake", at.plusSeconds(1), listOf(Point(at, 103.0)))
+        sync()
+        DashboardDb(app).use { db ->
+            db.replace(emptyMap(), mapOf(key to "TIMEOUT"))
+            val (old, status) = db.load().getValue(key)
+            assertEquals("TIMEOUT", status)
+            assertEquals(103.0, old!!.days.filterNotNull().single().value, 0.0)
+            db.replace(mapOf(key to Candidates(week).series()), mapOf(key to "COMPLETE"))
+            assertTrue(db.load().getValue(key).first!!.days.all { it == null })
+            db.clear()
+            assertTrue(db.load().isEmpty())
+        }
+    }
 }

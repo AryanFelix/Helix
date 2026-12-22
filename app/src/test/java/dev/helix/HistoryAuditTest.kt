@@ -45,11 +45,11 @@ class HistoryAuditTest {
         assertEquals(Writer.OTHER_OR_UNKNOWN, classify("nodomain.freeyourgadget.gadgetbridge.fake", false))
     }
 
-    @Test fun repeatedTokenStopsAtBound() = runBlocking {
+    @Test fun distinctTokensStopAtBound() = runBlocking {
         var calls = 0
         audit.query(setOf(Metric.STEPS)) { _, _ ->
             calls++
-            AuditPage(listOf(Evidence(1, Writer.PHONE_METADATA)), "next")
+            AuditPage(listOf(Evidence(1, Writer.PHONE_METADATA)), calls.toString())
         }
         assertEquals(HistoryAudit.MAX_PAGES, calls)
         assertTrue(result(Metric.STEPS).contains("limit=true"))

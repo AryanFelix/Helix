@@ -29,8 +29,8 @@ The technical report includes visibility transitions and counts of valid notific
 
 Samsung sleeping-app policies, radio loss and Android process termination can interrupt delivery. Start with default battery settings. No exemption is required. With notification permission denied, Android may show the service only in the active apps manager. Its system Stop control can kill the process without a final save. Use Helix Stop for a complete report.
 
-## Phase 1A · History without changing pairing
+## Phase 1B · Dashboard
 
-Tap **Check history**, allow the categories you want Android to share, stay in Helix until completion, then tap **Share history report (.txt)**. No Start, folder selection or typed checklist is needed. Send privately. The report describes availability and may reveal which services you use.
+Sync Zepp normally. **Refresh history → approve reads → wait → view dashboard**. Leave Helix visible. Check the dates, step source, latest sleep and the age of measurements privately. Refresh twice with unchanged upstream data and check for inflation. Cancel another refresh and verify previous values are labelled. Reopen Helix and confirm the cache survives. Test during live BLE collection and confirm it stays connected. Share only the technical import report privately if needed.
 
-For a separate regression trial, check history during live collection, confirm the same live session continues, stop it and reopen Helix. Verify both reports remain available. Try a partial grant and cancellation. Revoke access in Health Connect settings when desired. See [interpretation](history.md).
+Use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. A debug signing conflict may require uninstalling Helix, which also removes its cache. Leave Zepp paired.

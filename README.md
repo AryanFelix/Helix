@@ -1,14 +1,10 @@
-# Helix · Phase 1A
+# Helix · Phase 1B
 
-**Install → Start → select strap → switch apps or lock phone → return → Stop → Share report (.txt)**
+**Refresh history → approve reads if asked → wait → view dashboard**
 
-Can the Amazfit Helio Strap deliver usable heart rate to an Android phone while Zepp stays installed? One user trial demonstrated background delivery. That does not establish universal screen-off reliability or historical coverage.
+Sync Zepp first. Leave Helix visible during refresh. The seven local dates include today so far. Cards show the latest available reading, its age, the last successful import and daily trends. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
 
-## Read-only history check
-
-**Check history → approve Android permissions → wait → Share history report (.txt)**
-
-No Bluetooth session is required. Keep the app visible during the seven-day audit. Only counts, coverage, broad writer categories and technical results are stored. Empty results describe what this phone made available. [Interpreting coverage](docs/history.md)
+Helix stores daily health summaries and timing in a private, backup-excluded SQLite cache. **Clear local dashboard data** removes that cache without changing Health Connect or Zepp. Technical reports stay separate. A failed metric retains its previous snapshot. An empty successful refresh removes old entries.
 
 ## Install on Samsung without building
 
@@ -37,6 +33,6 @@ Enable Heart Rate Push in Zepp, open Helix, tap Start and select your strap. Onc
 
 Reports contain app/Android API versions, relative elapsed times, technical outcome codes, counts, gaps/retries and whether RR/battery data was available. They exclude health readings, RR values, battery percentages, device names and identifiers, wall-clock times, packets and free-text logs. The reports cannot automatically establish Zepp coexistence or the selected device's identity.
 
-Nearby devices access is required for live BLE only. A connected-device foreground service runs during the test. Notification permission is optional and makes the Stop action accessible outside Helix. No location inference, Internet permission, account, health database or analytics. Backups and screenshots are disabled. Stop clears health readings from memory after recording the technical outcomes. Up to ten sanitized .txt reports remain in private app storage, excluded from backups; sharing grants temporary read access to the chosen receiver. Uninstalling Helix removes its local reports, but cannot retract copies already shared. Do not use as a medical monitor.
+Nearby devices access is required for live BLE only. A connected-device foreground service runs during the test. Notification permission is optional and makes the Stop action accessible outside Helix. No location inference, Internet permission, account or analytics. Backups and screenshots are disabled. Stop clears live readings from memory after recording the technical outcomes. Up to ten sanitized .txt reports remain in private app storage, excluded from backups; sharing grants temporary read access to the chosen receiver. Uninstalling Helix removes its local reports, but cannot retract copies already shared. Do not use as a medical monitor.
 
 [Evidence and capability matrix](docs/research.md) · [Architecture and roadmap](docs/architecture.md) · [Handover](docs/status.md)

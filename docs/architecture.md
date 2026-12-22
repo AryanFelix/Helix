@@ -33,3 +33,7 @@ After demonstrated history coverage, design opt-in local retention and deletion,
 ## Phase 1A · Audit before import
 
 [History check](history.md) reads only existing Health Connect records in the foreground. A separate ViewModel cancels reads on hiding, without controlling the Bluetooth service. The two reports share a synchronized private store limited to ten files, preserving the latest of each kind. Only the latest Bluetooth filename participates in checkpoint recovery. No raw health data enters the audit output.
+
+## Phase 1B · Local projection supersedes the audit-only boundary
+
+Read-only Health Connect remains the source of truth. Store only daily dashboard summaries in app-private SQLite, excluded from cloud backup and device transfer. Live samples remain transient. Keep import and Bluetooth reports independent and sanitized. The [refresh contract](history.md) documents replacement, aggregation, writer filtering and safety bounds. Defer scoring, background Health Connect access and additional writers.

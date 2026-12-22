@@ -5,10 +5,13 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
-import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
-import java.time.Duration
+import java.time.ZoneId
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.request.AggregateRequest
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.time.Instant
 import kotlin.reflect.KClass
 
@@ -44,42 +47,94 @@ class HistoryClient {
         return permissions.filterKeys { audit.rows.getValue(it).support == Support.YES }.values.toSet()
     }
 
-    suspend fun read() {
+    val completed = mutableMapOf<Metric, Series>()
+    private val origins = setOf(DataOrigin(ZEPP))
+
+    suspend fun read(progress: (String) -> Unit) {
         val granted = client.permissionController.getGrantedPermissions()
-        val end = Instant.now()
-        val start = end.minus(Duration.ofDays(7))
-        fun bucket(at: Instant) = Duration.between(start, at).toDays().toInt()
+        val week = Week(Instant.now(), ZoneId.systemDefault())
+        var candidates = Candidates(week)
+        var pageNumber = 0
         audit.query(permissions.filterValues { it in granted }.keys) { metric, token ->
-            val page = client.readRecords(ReadRecordsRequest(
-                recordType = types.getValue(metric),
-                timeRangeFilter = TimeRangeFilter.between(start, end),
-                pageSize = HistoryAudit.PAGE_SIZE, pageToken = token
-            ))
-            val items = buildList {
-                for (record in page.records) {
-                    val writer = classify(record.metadata.dataOrigin.packageName,
-                        record.metadata.device?.type == Device.TYPE_PHONE)
-                    val at = when (record) {
-                        is HeartRateRecord -> record.startTime
-                        is RestingHeartRateRecord -> record.time
-                        is HeartRateVariabilityRmssdRecord -> record.time
-                        is StepsRecord -> record.startTime
-                        is OxygenSaturationRecord -> record.time
-                        is RespiratoryRateRecord -> record.time
-                        is SkinTemperatureRecord -> record.startTime
-                        is SleepSessionRecord -> {
-                            record.stages.forEach {
-                                if (it.startTime >= start && it.startTime < end)
-                                    add(Evidence(bucket(it.startTime), writer, true))
-                            }
-                            record.startTime
-                        }
-                        else -> error("Unexpected record type")
-                    }
-                    if (at >= start && at < end) add(Evidence(bucket(at), writer))
-                }
+            if (token == null) {
+                candidates = Candidates(week)
+                pageNumber = 0
             }
-            AuditPage(items, page.pageToken)
+            progress("${metric.name.replace('_', ' ')} · page ${++pageNumber}")
+            try {
+                // Include sessions beginning before the first local midnight.
+                val from = if (metric == Metric.SLEEP) week.midnight(-7) else week.start
+                val page = client.readRecords(ReadRecordsRequest(
+                    recordType = types.getValue(metric),
+                    timeRangeFilter = TimeRangeFilter.between(from, week.end),
+                    dataOriginFilter = origins,
+                    pageSize = HistoryAudit.PAGE_SIZE, pageToken = token
+                ))
+                val evidence = mutableListOf<Evidence>()
+                for (record in page.records) {
+                    currentCoroutineContext().ensureActive()
+                    val meta = record.metadata
+                    if (meta.dataOrigin.packageName != ZEPP) continue
+                    val points = when (record) {
+                        is HeartRateRecord -> record.samples.filter { week.contains(it.time) }
+                            .groupBy { week.day(it.time) }.values.map { samples ->
+                                val latest = samples.maxBy { it.time }
+                                Point(latest.time, latest.beatsPerMinute.toDouble())
+                            }
+                        is RestingHeartRateRecord -> listOf(Point(record.time, record.beatsPerMinute.toDouble()))
+                        is HeartRateVariabilityRmssdRecord -> listOf(Point(record.time, record.heartRateVariabilityMillis))
+                        is OxygenSaturationRecord -> listOf(Point(record.time, record.percentage.value))
+                        is RespiratoryRateRecord -> listOf(Point(record.time, record.rate))
+                        is SkinTemperatureRecord -> record.deltas.map { Point(it.time, it.delta.inCelsius) }
+                        is SleepSessionRecord -> {
+                            val stages = record.stages.map { Stage(it.startTime, it.endTime, it.stage) }
+                            for (stage in stages) if (stage.until > week.start && stage.from < week.end)
+                                evidence.add(Evidence(week.day(maxOf(stage.from, week.start)), Writer.ZEPP, true))
+                            listOfNotNull(sleepPoint(week, record.startTime, record.endTime, stages))
+                        }
+                        is StepsRecord -> {
+                            if (record.endTime > week.start && record.startTime < week.end)
+                                evidence.add(Evidence(week.day(maxOf(record.startTime, week.start)), Writer.ZEPP))
+                            continue // Never add overlapping raw step counts.
+                        }
+                        else -> throw UnsupportedOperationException()
+                    }
+                    val last = points.filter { week.contains(it.at) }.maxByOrNull { it.at }
+                    if (last != null) evidence.add(Evidence(week.day(last.at), Writer.ZEPP))
+                    candidates.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, points)
+                }
+                if (page.pageToken == null) {
+                    completed[metric] = if (metric == Metric.STEPS) stepSeries(week) { request ->
+                        val result = client.aggregate(request)
+                        check(result.dataOrigins.all { it.packageName == ZEPP })
+                        result[StepsRecord.COUNT_TOTAL]
+                    } else candidates.series()
+                }
+                AuditPage(evidence, page.pageToken)
+            } catch (e: Exception) {
+                if (android.os.Build.VERSION.SDK_INT >= 34 && listOf(e, e.cause).any {
+                        it is android.health.connect.HealthConnectException &&
+                            it.errorCode == android.health.connect.HealthConnectException.ERROR_RATE_LIMIT_EXCEEDED
+                    })
+                    throw QuotaExceeded()
+                throw e
+            }
         }
     }
+
+}
+
+suspend fun stepSeries(week: Week, aggregate: suspend (AggregateRequest) -> Long?): Series {
+    val days = (0..6).map { day ->
+        currentCoroutineContext().ensureActive()
+        val start = week.midnight(day)
+        val end = minOf(week.midnight(day + 1), week.end)
+        if (end <= start) return@map null
+        aggregate(AggregateRequest(
+            metrics = setOf(StepsRecord.COUNT_TOTAL),
+            timeRangeFilter = TimeRangeFilter.between(start, end),
+            dataOriginFilter = setOf(DataOrigin(ZEPP))
+        ))?.let { Point(end, it.toDouble()) }
+    }
+    return Series(days, week.first, week.zone.id, Instant.now())
 }
