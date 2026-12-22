@@ -2,6 +2,14 @@
 
 Can the Amazfit Helio Strap deliver usable heart rate to an Android phone while Zepp stays installed? This foreground diagnostic tests that question. **No phone or strap results yet.**
 
+## Install on Samsung without building
+
+Sign in to GitHub and open [Android diagnostics runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush). Pick the successful **push** for the intended commit. In **Artifacts**, download `helix-<commit>-apk-sha256-<digest>` within seven days. PR checks only verify the app.
+
+1. Extract the ZIP with My Files. Check that it contains only `app-debug.apk` and `app-debug.apk.sha256`. Use a trusted offline SHA-256 tool on the APK and compare all 64 hex characters with the checksum file and the artifact name suffix. On Linux, run `sha256sum -c app-debug.apk.sha256` in the extracted folder. Stop on mismatch.
+2. Open the APK. When prompted, temporarily allow **Install unknown apps** for the app opening it, such as My Files. Install Helix, then search Settings for **Install unknown apps** and turn that source off. Alternatively use `adb install -r app-debug.apk` from the extracted folder with USB debugging temporarily enabled.
+3. CI debug keys can change between runs. For an incompatible signature, uninstall only Helix (clears its app data), then install the verified APK again. Leave Zepp paired. See the [phone runbook](docs/device.md).
+
 ## Build locally
 
 Use JDK 17 and an Android SDK with command-line tools. Set ANDROID_HOME to its directory or specify sdk.dir in local.properties. From the repository root, with the SDK licences accepted locally, run

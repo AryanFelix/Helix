@@ -11,3 +11,7 @@ PHASE_0_AWAITING_DEVICE_VALIDATION
 - `adb devices` found zero devices. No emulator executable or KVM device. No UI, radio, strap, coexistence or Health Connect runtime validation. Hosted CI is a separate run.
 
 Next: follow [phone validation](device.md) and bring back only the sanitized checklist. Resolve any Push or reconnect failures before history work. Recheck blocked primary documentation in [research](research.md) with permitted network access. Do not enable companion replacement. Use [the history decision](architecture.md) to gate a later read-only trial.
+
+## Phase 0.1 · APK delivery
+
+The local offline Gradle build, test and lint tasks succeeded. The checksum step accepted the built APK and rejected a missing file. Use the successful branch push run for the reviewed commit to obtain the seven-day ZIP per [phone instructions](device.md). PR checks run without publication. Verify each download independently because CI signs each build with a temporary debug key. No application changes or physical results.
