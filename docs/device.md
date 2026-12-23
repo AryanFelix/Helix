@@ -2,7 +2,7 @@
 
 **Open Helix → Refresh if needed → View summaries and trends**
 
-Try switching tabs and rotating with live collection running. Check both themes, larger text, a missing date in Trends and today’s step label after midnight. Inspect values privately.
+Try switching tabs and rotating with live collection running. Horizon uses a charcoal theme. Check larger text, a missing date in Trends and today’s step label after midnight. Inspect values privately.
 
 **Install → Home → Start → select strap → switch apps or lock phone → return → Stop → Diagnostics → Share report (.txt)**
 

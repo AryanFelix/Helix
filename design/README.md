@@ -1,4 +1,8 @@
-# Helix · native Android direction
+# Helix · Horizon
+
+[Production Compose renders with synthetic data](horizon.png) show morning, midday and evening. Horizon was selected. The alternative proposals below are archived.
+
+## Original native Android direction
 
 Static design selection only. All five artboards use synthetic values, Android Jetpack Compose, a 412 × 892 dp phone viewport and Robolectric API 35 native graphics. Nothing here enters the APK. Neither proposal changes calculations. The availability screen illustrates independent cases.
 

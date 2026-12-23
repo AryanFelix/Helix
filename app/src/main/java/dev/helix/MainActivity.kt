@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
 
     private val app get() = application as HelixApp
     private val required = arrayOf(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
+    private var resumeCount by mutableIntStateOf(0)
     private var notificationsEnabled by mutableStateOf(true)
     private val permission = registerForActivityResult(RequestMultiplePermissions()) {
         updateNotifications()
@@ -59,7 +60,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             HelixTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    HelixScreen(app, notificationsEnabled,
+                    HelixScreen(app, notificationsEnabled, resumeCount,
                         start = { permission.launch(required + POST_NOTIFICATIONS) },
                         share = { shareReport() }, history = history,
                         checkHistory = { history.start { healthPermission.launch(it) } },
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        resumeCount++
         updateNotifications()
     }
 

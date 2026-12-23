@@ -17,13 +17,17 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun Trends(data: Snapshots, now: Instant) {
+fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
     val options = data.selectableMetrics()
-    var chosen by rememberSaveable { mutableStateOf(Tile.ASLEEP_V2) }
-
-    var menu by remember { mutableStateOf(false) }
-    var explain by rememberSaveable { mutableStateOf(false) }
-    Text("Seven days · Zepp", style = MaterialTheme.typography.titleMedium)
+    Text("Seven days · Zepp", color = muted)
+    Column {
+        for (tile in options) {
+            val series = data.getValue(tile).first ?: continue
+            val last = series.weekDays().last { it.reading != null }
+            val prefix = if (data[tile]?.second == "COMPLETE") "" else "Earlier data · "
+            SignalRow(tile, titles.getValue(tile), prefix + last.date.format(dayFormat), last.reading, series, open)
+        }
+    }
     val hidden = titles.keys.filter { it != Tile.LEGACY_SLEEP && it !in options }
     var showHidden by rememberSaveable { mutableStateOf(false) }
     if (options.isEmpty()) Text("No readings to plot. Sync Zepp and refresh on Home.")
@@ -39,19 +43,11 @@ fun Trends(data: Snapshots, now: Instant) {
             }
         }
     }
-    if (options.isEmpty()) return
-    val tile = chosen.takeIf { it in options } ?: options.first()
-    Box {
-        OutlinedButton({ menu = true }, Modifier.fillMaxWidth()) { Text("${titles[tile]}   ▾") }
-        DropdownMenu(menu, { menu = false }) {
-            options.forEach { metric ->
-                DropdownMenuItem(text = { Text(titles.getValue(metric)) }, onClick = {
-                    chosen = metric
-                    menu = false
-                })
-            }
-        }
-    }
+}
+
+@Composable
+fun MetricDetail(data: Snapshots, now: Instant, tile: Tile) {
+    var explain by rememberSaveable { mutableStateOf(false) }
     val series = data[tile]?.first
     val state = data[tile]?.second
     if (state != null && state != "COMPLETE")
@@ -82,18 +78,18 @@ private fun WeekPlot(series: Series, tile: Tile, now: Instant) {
     }
     var selected by rememberSaveable { mutableIntStateOf(days.indexOfLast { it.point != null }) }
     val day = days[selected]
-    val colors = MaterialTheme.colorScheme
+    val tone = tile.tone()
     val width = 48.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Text(day.date.format(dayFormat), style = MaterialTheme.typography.titleMedium)
-    Text(day.reading.display(tile), style = MaterialTheme.typography.headlineMedium, color = colors.primary)
+    Text(day.reading.display(tile), style = MaterialTheme.typography.headlineMedium, color = tone, fontFamily = numerals)
     if (high != null && high.value != low?.value) Text("High · ${high.display(tile)}", style = MaterialTheme.typography.labelMedium)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cell = maxOf(width, maxWidth / 7)
         Row(Modifier.horizontalScroll(rememberScrollState(Int.MAX_VALUE))) {
             days.forEachIndexed { index, entry ->
                 val active = index == selected
-                val ink = if (active) colors.onPrimaryContainer else colors.primary
-                Column(Modifier.width(cell).background(if (active) colors.primaryContainer else Color.Transparent, CircleShape)
+                val ink = tone
+                Column(Modifier.width(cell).background(if (active) tone.copy(alpha = .14f) else Color.Transparent, CircleShape)
                     .selectable(active, onClick = { selected = index })
                     .clearAndSetSemantics {
                         contentDescription = "${entry.date.format(dayFormat)}, ${entry.reading.display(tile)}"

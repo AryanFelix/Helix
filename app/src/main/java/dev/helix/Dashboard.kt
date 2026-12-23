@@ -9,6 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import java.time.*
@@ -17,16 +21,13 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun HelixTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) darkColorScheme(
-        primary = Color(0xff81ded0), onPrimary = Color(0xff003731),
-        primaryContainer = Color(0xff114c46), onPrimaryContainer = Color(0xffc0fff5),
-        secondaryContainer = Color(0xff244942), onSecondaryContainer = Color(0xffaff4e6),
-        background = Color(0xff101817), surface = Color(0xff101817), surfaceContainer = Color(0xff1b2826)
-    ) else lightColorScheme(
-        primary = Color(0xff00685e), onPrimary = Color.White,
-        primaryContainer = Color(0xffc6f3ea), onPrimaryContainer = Color(0xff053f39),
-        secondaryContainer = Color(0xffc6f3ea), onSecondaryContainer = Color(0xff053f39),
-        background = Color(0xfff3f7f6), surface = Color.White, surfaceContainer = Color.White
+    val scheme = darkColorScheme(
+        primary = lime, onPrimary = Color(0xff101216),
+        primaryContainer = Color(0xff353e26), onPrimaryContainer = lime,
+        secondaryContainer = Color(0xff353e26), onSecondaryContainer = lime,
+        background = Color(0xff101216), surface = Color(0xff101216),
+        surfaceContainer = Color(0xff1b1e24), onSurface = Color(0xfff6f7fa),
+        onSurfaceVariant = muted, outlineVariant = Color(0xff31363e)
     )
     MaterialTheme(colorScheme = scheme, content = content)
 }
@@ -42,14 +43,16 @@ fun Panel(highlight: Boolean = false, content: @Composable ColumnScope.() -> Uni
 }
 
 @Composable
-fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, start: () -> Unit, share: () -> Unit,
+fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, start: () -> Unit, share: () -> Unit,
                 history: HistoryCheck, checkHistory: () -> Unit, shareHistory: () -> Unit) {
     val pages = listOf("Home", "Trends", "Diagnostics")
     var page by rememberSaveable { mutableIntStateOf(0) }
-    BackHandler(page != 0) { page = 0 }
-    val scrolls = listOf(rememberScrollState(), rememberScrollState(), rememberScrollState())
+    var detail by rememberSaveable { mutableStateOf<Tile?>(null) }
+    BackHandler(page != 0 || detail != null) {
+        if (detail != null) detail = null else page = 0
+    }
     val pagesState = rememberSaveableStateHolder()
-    val now by produceState(Instant.now(), page, history.dashboard) {
+    val now by produceState(Instant.now(), page, history.dashboard, resumeCount) {
         while (true) {
             value = Instant.now()
             delay(60_000 - value.toEpochMilli() % 60_000)
@@ -58,39 +61,47 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, start: () -> Unit,
     Scaffold(bottomBar = {
         NavigationBar {
             pages.forEachIndexed { i, title ->
-                NavigationBarItem(page == i, { page = i }, icon = {
-                    val ink = LocalContentColor.current
-                    Canvas(Modifier.size(24.dp)) {
-                        fun line(x: Int, y: Int, a: Int, b: Int) {
-                            val scale = size.width / 24
-                            drawLine(ink, androidx.compose.ui.geometry.Offset(x*scale,y*scale),
-                                androidx.compose.ui.geometry.Offset(a*scale,b*scale), 2*scale,
-                                androidx.compose.ui.graphics.StrokeCap.Round)
-                        }
-                        when (i) {
-                            0 -> {
-                                line(2,11,12,3); line(12,3,22,11); line(5,9,5,21)
-                                line(5,21,19,21); line(19,21,19,9); line(12,21,12,15)
-                            }
-                            1 -> { line(4,20,4,14); line(12,20,12,5); line(20,20,20,10) }
-                            else -> for (y in listOf(5,12,19)) { line(3,y,4,y); line(9,y,21,y) }
-                        }
-                    }
+                NavigationBarItem(page == i, { page = i; detail = null }, icon = {
+                    GlyphIcon(listOf(Glyph.HOME, Glyph.TRENDS, Glyph.SETTINGS)[i])
                 }, label = { Text(title) })
             }
         }
     }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scrolls[page]).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(if (page == 0) "Helix" else pages[page], style = MaterialTheme.typography.headlineLarge)
-            when (page) {
-                0 -> {
-                    Refresh(history, now, checkHistory)
-                    Summary(history.dashboard, now)
-                    Live(app, start, notificationsEnabled)
+        val home = page == 0 && detail == null
+        val backdrop = when (now.atZone(ZoneId.systemDefault()).homeFocus()) {
+            Focus.SLEEP -> Color(0xff162332)
+            Focus.MOVEMENT -> Color(0xff222e1a)
+            Focus.RECAP -> Color(0xff251d32)
+        }
+        val background = MaterialTheme.colorScheme.background
+        val lead by androidx.compose.animation.animateColorAsState(if (home) backdrop else background, label = "Time of day")
+        pagesState.SaveableStateProvider(detail?.name ?: pages[page]) {
+            Column(Modifier.padding(padding).fillMaxSize()
+                .background(Brush.verticalGradient(listOf(lead, background), endY = with(androidx.compose.ui.platform.LocalDensity.current) { 360.dp.toPx() }))
+                .verticalScroll(rememberScrollState()).padding(horizontal = if (home) 0.dp else 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val selected = detail
+                if (selected != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton({ detail = null }, Modifier.semantics { contentDescription = "Back" }) { GlyphIcon(Glyph.BACK) }
+                        Text(titles.getValue(selected), style = MaterialTheme.typography.headlineSmall)
+                    }
+                    MetricDetail(history.dashboard, now, selected)
+                } else if (home) {
+                    Column(Modifier.padding(horizontal = 20.dp)) {
+                        Refresh(history, now, checkHistory)
+                    }
+                    HorizonHome(history.dashboard, now) { detail = it }
+                    Column(Modifier.padding(horizontal = 20.dp)) {
+                        Live(app, start, notificationsEnabled)
+                        if (history.dashboard.isNotEmpty()) TextButton(checkHistory, enabled = !history.busy) { Text("Refresh history") }
+                        Text("Zepp writes this history. Device unverified.", style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
+                } else {
+                    Text(pages[page], style = MaterialTheme.typography.headlineLarge, fontFamily = numerals)
+                    if (page == 1) Trends(history.dashboard, now) { detail = it }
+                    else Diagnostics(app, history, notificationsEnabled, share, shareHistory)
                 }
-                1 -> pagesState.SaveableStateProvider("trends") { Trends(history.dashboard, now) }
-                else -> Diagnostics(app, history, notificationsEnabled, share, shareHistory)
             }
         }
     }
@@ -102,8 +113,11 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
     val last = data.values.mapNotNull { it.first?.imported }.maxOrNull()
     val incomplete = data.values.map { it.second }.filterNot { it in setOf("COMPLETE", "UNSUPPORTED") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (last == null) "Sync Zepp first, then allow Health Connect reads."
-            else "Zepp · latest import ${age(last, now)}", style = MaterialTheme.typography.bodyMedium)
+        Masthead(last, now, history.busy, refresh)
+        if (last == null && !history.busy) {
+            Text("Sync Zepp first, then allow Health Connect reads.")
+            Button(refresh) { Text("Refresh history") }
+        }
         if (history.busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text("Updating history · keep Helix open")
@@ -123,60 +137,9 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
                     "Some access is missing. Check permissions in Diagnostics."
                 else "Refresh again or check Diagnostics.",
                 color = MaterialTheme.colorScheme.error)
-            Button(refresh, Modifier.fillMaxWidth()) { Text("Refresh history") }
-        }
-    }
-}
 
-@Composable
-private fun Summary(data: Snapshots, now: Instant) {
-    val style = MaterialTheme.typography
-    val spans = data[Tile.MAIN_SPAN_V2]?.first
-    val main = spans?.weekDays()?.lastOrNull { it.reading != null }
-    val span = main?.reading
-    Panel(true) {
-        Text("Main sleep", style = style.titleMedium)
-        if (span == null) Text("No main session available")
-        else {
-            Text("Ended ${main.date.format(dayFormat)} · ${age(span.at, now)}")
-            Text(data.forSession(Tile.ASLEEP_V2, span).display(Tile.ASLEEP_V2), style = style.displaySmall)
-            Text("Recorded asleep · ${span.display(Tile.MAIN_SPAN_V2)} span")
-            if (data.availability(Tile.SESSION_HRV_V2).visible) {
-                HorizontalDivider()
-                Text("Session HRV median", style = style.labelLarge)
-                Text(data.forSession(Tile.SESSION_HRV_V2, span).display(Tile.SESSION_HRV_V2), style = style.headlineSmall)
-            }
-        }
-        Previous(data, Tile.MAIN_SPAN_V2, now)
-    }
-    val showResting = data.availability(Tile.RESTING_HEART_RATE).visible
-    val showSteps = data.availability(Tile.STEPS).visible
-    if (showResting || showSteps) Panel {
-        if (showResting) {
-            val resting = Tile.RESTING_HEART_RATE
-            val point = data[resting]?.first?.days?.lastOrNull { it != null }
-            Text("Resting heart rate", style = style.titleMedium)
-            Text(point.display(resting), style = style.headlineSmall)
-            if (point != null) Text("Measured ${age(point.at, now)}", style = style.bodyMedium)
-            Previous(data, resting, now)
-        }
-        if (showResting && showSteps) HorizontalDivider()
-        if (showSteps) {
-            Text("Today’s steps · Zepp", style = style.titleMedium)
-            val steps = data[Tile.STEPS]?.first?.today(now, ZoneId.systemDefault())
-            Text(steps.display(Tile.STEPS), style = style.headlineSmall)
-            Previous(data, Tile.STEPS, now)
         }
     }
-    Text("Zepp writes this history. Device unverified. Explore dates and calculations in Trends.",
-        style = style.bodySmall)
-}
-
-@Composable
-private fun Previous(data: Snapshots, tile: Tile, now: Instant) {
-    val (series, status) = data[tile] ?: return
-    if (series != null && status != "COMPLETE")
-        Text("Previous data · imported ${age(series.imported, now)}", color = MaterialTheme.colorScheme.error)
 }
 
 @Composable
@@ -184,15 +147,19 @@ private fun Live(app: HelixApp, start: () -> Unit, notifications: Boolean) {
     val session = app.session
     val reports = app.reports
     Panel {
-        Text("Live heart rate", style = MaterialTheme.typography.titleLarge)
         if (session == null) {
-            Text(if (app.starting) "Starting…" else app.status)
-            Text("Enable Heart Rate Push in Zepp, then start and select your strap.")
-            Button(start, enabled = !app.starting && !reports.busy && !reports.error) { Text("Start") }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlyphIcon(Glyph.PULSE, flame)
+                Column(Modifier.weight(1f)) {
+                    Text("Live heart rate", fontWeight = FontWeight.Bold)
+                    Text(if (app.starting) "Starting…" else app.status, color = muted, style = MaterialTheme.typography.bodySmall)
+                }
+                Button(start, enabled = !app.starting && !reports.busy && !reports.error) { Text("Start") }
+            }
             if (reports.error) Text("Retry saving in Diagnostics before starting again.")
             else if (reports.latest != null) Text("Bluetooth report available in Diagnostics.")
         } else {
-            Text(session.status)
+            Text("Live heart rate · ${session.status}")
             Button({ session.stop() }, enabled = session.active) { Text("Stop") }
             if (!notifications) Text("Notifications off · return here to stop.")
             if (reports.checkpointFailed) Text("Checkpoint failed. Stop and save before closing.")

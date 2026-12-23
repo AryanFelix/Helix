@@ -81,3 +81,9 @@ Confirmed locally with synthetic inputs. Two release builds (codes 8 and 9) pass
 The command `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` passed 49 tests without failures or skips. Lint reported one existing OldTargetApi warning. The merged manifest still excludes backups and Internet access. Empty Zepp skin-temperature results now have an optional explanation. No new mapping, permission or pairing change.
 
 Next decision — [select a native Home design](../design/README.md). Five synthetic API 35 renders were inspected, including both Home proposals and shared metric views. They stay outside production. Confirm the chosen responsive layout with larger text and TalkBack during implementation. No design or owner-signed update has been tested on the phone.
+
+## Horizon 2.2 · time-aware Home
+
+Concept A is implemented in Compose. Before noon the lead shows dated main sleep, from noon today’s step total, and from 18:00 an evening recap with the previous date when available. The local clock updates on resume and at minute boundaries. Only same-zone calendar buckets qualify for step comparisons. A missing sleep breakdown falls back to a labelled session span. The evening view makes no exertion claim. See [synthetic native renders](../design/horizon.png) and the [feature map](zepp.md).
+
+Confirmed by synthetic tests and simulation. Local debug assembly and all 52 tests passed, including DST boundaries, missing days, zone changes and incomplete staging. Lint reported the existing target SDK 35 warning. No permission, BLE service, database or calculation changes. Physical UI, accessibility and owner-signed upgrades remain unverified. Prioritize a read-only activity availability study before adding intensity metrics. Device controls remain in Zepp. Protected distribution still needs [owner provisioning](signing.md).

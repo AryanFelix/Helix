@@ -13,8 +13,8 @@ android {
     defaultConfig {
         minSdk 33
         targetSdk 35
-        versionCode (providers.gradleProperty('helixVersionCode').orElse('8').get().toInteger())
-        versionName '2.1'
+        versionCode (providers.gradleProperty('helixVersionCode').orElse('9').get().toInteger())
+        versionName '2.2'
     }
     buildFeatures { compose true }
     testOptions { unitTests.includeAndroidResources = true }

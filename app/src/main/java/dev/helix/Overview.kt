@@ -86,3 +86,35 @@ fun statusText(state: String): String = when (state) {
     "LEGACY" -> "Earlier definition · refresh history"
     else -> "Refresh incomplete · try again"
 }
+
+enum class Focus { SLEEP, MOVEMENT, RECAP }
+
+data class Horizon(
+    val focus: Focus,
+    val session: Day?,
+    val asleep: Point?,
+    val median: Point?,
+    val steps: Point?,
+    val yesterday: Point?
+)
+
+fun ZonedDateTime.homeFocus() = when (hour) {
+    in 0..11 -> Focus.SLEEP
+    in 12..17 -> Focus.MOVEMENT
+    else -> Focus.RECAP
+}
+
+fun Snapshots.horizon(now: Instant, zone: ZoneId): Horizon {
+    val local = now.atZone(zone)
+    val focus = local.homeFocus()
+    val main = get(Tile.MAIN_SPAN_V2)?.first?.weekDays()?.lastOrNull { it.reading != null }
+    val steps = get(Tile.STEPS)?.first
+    val today = steps?.today(now, zone)
+    // Compare calendar dates from the same snapshot, even across DST changes.
+    val yesterday = if (today == null || focus != Focus.RECAP) null else
+        steps.weekDays().find { it.date == local.toLocalDate().minusDays(1) }?.reading
+    return Horizon(focus, main,
+        main?.reading?.let { forSession(Tile.ASLEEP_V2, it) },
+        main?.reading?.let { forSession(Tile.SESSION_HRV_V2, it) },
+        today, yesterday)
+}

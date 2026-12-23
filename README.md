@@ -1,13 +1,13 @@
 # Helix · Android companion
 
-[Compare the two synthetic native design concepts](design/README.md) · [Protected signing setup](docs/signing.md)
+[Horizon through the day](design/horizon.png) · [Metric and device roadmap](docs/zepp.md) · [Protected signing setup](docs/signing.md)
 
-The current interface keeps usable metrics in Trends. Open **Why are some metrics missing?** for empty results, permission issues and refresh failures. Older data stays dated. The proposed redesign awaits selection.
+The current interface keeps usable metrics in Trends. Open **Why are some metrics missing?** for empty results, permission issues and refresh failures. Older data stays dated.
 
 **Open Helix → Refresh if needed → View summaries and trends**
 
-- **Home** shows the latest main sleep, recorded time asleep, same-session HRV median, provider resting heart rate and today's Zepp steps. Scroll down for optional live heart rate. Sync Zepp before **Refresh history**, approve reads if asked and keep Helix visible while refreshing.
-- **Trends** lets you select a metric and tap a day in its seven-day window. Each dot represents one available summary. A dash means unavailable. Read **How is this calculated?** for the definition. A previous snapshot retains its original dates and import age.
+- **Home** follows local time. Before noon, Horizon leads with the latest dated main sleep. From noon it leads with today’s Zepp steps so far. From 18:00 the recap adds yesterday’s recorded steps if both dates are available in the same import. The comparison is a partial day against a prior day. It does not estimate exertion. Tap the headline or any metric row to open the seven-day detail. Scroll down for optional live heart rate. Sync Zepp before **Refresh history**, approve reads if asked and keep Helix visible while refreshing.
+- **Trends** lets you select a metric and tap a day in its seven-day window. The overview uses bars for totals and durations and lines for readings. Each detail dot represents one available summary. A dash means unavailable. Read **How is this calculated?** for the definition. A previous snapshot retains its original dates and import age.
 - **Diagnostics** has permission guidance, refresh outcomes, separate history and Bluetooth report buttons, and the cache deletion control.
 
 Today’s step total covers only the current local date through the last successful step refresh. Refresh after a time zone change. Sleep dates follow the session end in the import zone. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
