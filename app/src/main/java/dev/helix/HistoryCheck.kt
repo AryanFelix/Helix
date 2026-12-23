@@ -123,14 +123,14 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 }.getOrNull()
             }
             if (updated != null) dashboard = updated
-            else audit.rows.forEach { (metric, row) ->
-                if (metric.auditLabel == null && row.outcome == Outcome.COMPLETE) row.outcome = Outcome.STORAGE_ERROR
+            else audit.rows.forEach { (_, row) ->
+                if (row.outcome == Outcome.COMPLETE) row.outcome = Outcome.STORAGE_ERROR
             }
             activityResults = audit.rows.mapNotNull { (metric, row) ->
                 metric.auditLabel?.let { "$it · ${row.activityStatus()}" }
             }
-            lastChecks = diagnostics.trim()
-            val report = audit.render() + diagnostics
+            lastChecks = (listOf(diagnostics.trim()) + source.activity.values.map { it.summary() }).joinToString("\n")
+            val report = audit.render() + lastChecks + "\n"
             val saved = withContext(Dispatchers.IO) { runCatching { store.save(report) }.getOrNull() }
             if (saved != null) file = saved
             val completed = audit.rows.values.count { it.outcome == Outcome.COMPLETE }

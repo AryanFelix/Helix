@@ -34,6 +34,8 @@ Samsung sleeping-app policies, radio loss and Android process termination can in
 
 ## Activity evidence and update continuity
 
+Deferred until a future owner-signed build. Explore **Trends → Workouts → Show details** and the separate active energy and distance dates when available. Confirm local dates around midnight, gaps and partial labels. Private results can establish export coverage for that window only. No readings or screenshots are needed.
+
 **Sync Zepp → Refresh history → choose read permissions → Diagnostics → Share history report (.txt)**. No manual transcription. Keep Helix visible during refresh. The current session shows coverage in Diagnostics. After reopening, the last saved report remains shareable. Check exercise, active calories and distance independently. A denied or capped read cannot establish absence. A complete empty temperature read leaves hardware and export coverage unresolved.
 
 For a protected update, install a higher version with the same verified certificate over the first protected build. Open Helix before refreshing and verify the local dashboard and prior reports remain accessible. Record only success or failure privately. Never post readings, reports or screenshots. A runner-to-owner reinstall cannot demonstrate preservation.

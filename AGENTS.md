@@ -1,6 +1,6 @@
 # Helix contributor instructions
 
-Helix is a personal, local-first Android companion for Amazfit Helio Strap. Horizon combines a private dashboard with separate live collection and a coverage-only activity audit. Keep Zepp usable. No private authentication, pairing changes, scoring or medical claims.
+Helix is a personal, local-first Android companion for Amazfit Helio Strap. Horizon combines a private dashboard with separate live collection and a private activity history. Keep Zepp usable. No private authentication, pairing changes, scoring or medical claims.
 
 Use a reviewed feature branch based on main. With JDK 17 and Android SDK 36, run
 `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`.
@@ -14,4 +14,4 @@ Helix uses a user-started connectedDevice foreground service and one atomic, pri
 
 History uses a foreground seven-day read-only Health Connect refresh and private, backup-excluded SQLite storage of daily Zepp dashboard summaries and timing. Keep incomplete metric snapshots out of the cache and preserve the previous successful version. Keep live data separate. No health values, timestamps, raw origins or record IDs in logs, reports, tests using real data, Git or CI. No upstream writes, extended history or background health access.
 
-Exercise sessions, active calories and distance are audit-only. Count Zepp records by start date. Never store amounts, routes or workout text. Keep metric definitions versioned. Never derive a session median from daily last readings. Only complete same-refresh dependencies may replace derived tiles. Export only allowlisted technical counts and consistency flags. Never export input fingerprints or selected windows.
+Cache only verified Zepp daily activity summaries and completed session types and times. Never store routes, IDs or workout text. Follow docs/activity.md. Keep metric definitions versioned. Never derive a session median from daily last readings. Only complete same-refresh dependencies may replace derived tiles. Export only allowlisted technical counts and consistency flags. Never export input fingerprints or selected windows.

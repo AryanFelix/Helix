@@ -18,9 +18,9 @@ The UI observes a process-local session reference without binding. A single FIFO
 
 Zepp → Health Connect → Helix is the working history route confirmed by earlier user reports. Keep Zepp paired. Health Connect exposes records written by apps. It has no live GATT connection. Freshness depends on upstream export and the next manual refresh. No fixed synchronization latency is established. A second companion could contend for the strap and is unnecessary.
 
-Foreground reads require per-type grants. Health Connect ordinarily limits other-app history to 30 days before the initial grant. Provider retention and source deletions are separate. Helix requests seven calendar dates, with extra lookback only for clipping sleep. It uses a bounded full refresh to reconcile updates and deletions. See [window and provenance](history.md) and [calculations](sleep.md).
+Foreground reads require per-type grants. Health Connect ordinarily limits other-app history to 30 days before the initial grant. Provider retention and source deletions are separate. Helix requests seven calendar dates, with extra lookback for clipping sleep and detecting activity boundary conflicts. It uses a bounded full refresh to reconcile updates and deletions. See [window and provenance](history.md) and [calculations](sleep.md).
 
-The private SQLite v2 projection stores only completed dashboard snapshots and their statuses. Activity coverage reuses the same read coordinator, with no new tables, tile keys or migrations. A denied activity permission cannot discard successful dashboard values. Exercise, active calories and distance never feed totals or scores. Their transient outcomes remain in Diagnostics and the bounded automatic report. Clearing cached summaries leaves reports and upstream data intact.
+SQLite v3 keeps the seven-day projection and status tables. Upgrades from v2 add a private workout table keyed by local display order. v1 also runs the existing legacy sleep migration. Completed session reads replace the list and counts atomically. Energy and distance reconcile independently. Only completed reads replace snapshots. Clearing the dashboard removes workout times and types too. Reports and Health Connect stay intact. See [activity definitions](activity.md).
 
 ## Delivery and roadmap
 

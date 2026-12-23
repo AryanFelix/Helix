@@ -18,7 +18,8 @@ class Week(val end: Instant, val zone: ZoneId) {
 
 data class Point(val at: Instant, val value: Double, val detail: String = "", val missing: Boolean = false)
 data class Stage(val from: Instant, val until: Instant, val code: Int)
-data class Series(val days: List<Point?>, val first: LocalDate, val zone: String, val imported: Instant)
+data class Series(val days: List<Point?>, val first: LocalDate, val zone: String, val imported: Instant,
+                  val workouts: List<Workout> = emptyList())
 
 // Daily latest observation, never a sum of possibly overlapping sessions.
 class Candidates(private val week: Week) {
@@ -44,12 +45,18 @@ class Candidates(private val week: Week) {
 
 // Cache only the dashboard projection. Every completed type replaces all seven slots,
 // including empty slots. Unfinished types retain their previous snapshot.
-class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 2) {
+class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 3) {
+    private fun createWorkouts(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY, started INTEGER, ended INTEGER, sport INTEGER)")
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
+        createWorkouts(db)
         db.execSQL("CREATE TABLE days(metric TEXT, slot INTEGER, measured INTEGER, amount REAL, detail TEXT, firstDay TEXT, zone TEXT, imported INTEGER, PRIMARY KEY(metric,slot))")
         db.execSQL("CREATE TABLE results(metric TEXT PRIMARY KEY, state TEXT)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 3) createWorkouts(db)
         if (oldVersion == 1) {
             db.execSQL("UPDATE days SET metric='LEGACY_SLEEP' WHERE metric='SLEEP'")
             db.execSQL("UPDATE results SET metric='LEGACY_SLEEP', state='LEGACY' WHERE metric='SLEEP'")
@@ -65,6 +72,14 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
             }
             for ((metric, snapshot) in series) {
                 require(snapshot.days.size == 7)
+                if (metric == Tile.EXERCISE) {
+                    require(states[metric] == "COMPLETE")
+                    delete("workouts", null, null)
+                    snapshot.workouts.forEachIndexed { index, workout ->
+                        execSQL("INSERT INTO workouts VALUES(?,?,?,?)", arrayOf<Any>(index,
+                            workout.start.toEpochMilli(), workout.end.toEpochMilli(), workout.type))
+                    }
+                }
                 snapshot.days.forEachIndexed { slot, p ->
                     db.execSQL("INSERT OR REPLACE INTO days VALUES(?,?,?,?,?,?,?,?)",
                         arrayOf<Any?>(metric.name, slot, p?.at?.toEpochMilli(), p?.takeUnless { it.missing }?.value, p?.detail,
@@ -90,6 +105,14 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
                         series = Series(points, LocalDate.parse(c.getString(3)), c.getString(4), Instant.ofEpochMilli(c.getLong(5)))
                     }
                 }
+                if (key == Tile.EXERCISE.name) {
+                    val sessions = mutableListOf<Workout>()
+                    readableDatabase.rawQuery("SELECT started,ended,sport FROM workouts ORDER BY slot", null).use { c ->
+                        while (c.moveToNext()) sessions.add(Workout(Instant.ofEpochMilli(c.getLong(0)),
+                            Instant.ofEpochMilli(c.getLong(1)), c.getInt(2)))
+                    }
+                    series = series?.copy(workouts = sessions)
+                }
                 result[Tile.valueOf(key)] = series to rows.getString(1)
             }
         }
@@ -98,6 +121,7 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
 
     fun clear() {
         writableDatabase.transaction {
+            delete("workouts", null, null)
             delete("days", null, null)
             delete("results", null, null)
         }

@@ -8,7 +8,7 @@ class HorizonTest {
     private val zone = ZoneId.of("America/New_York")
     private val date = LocalDate.of(2026, 3, 8) // spring DST boundary
     private fun at(hour: Int) = date.atTime(hour, 0).atZone(zone).toInstant()
-    private val previous = Point(date.minusDays(1).atTime(23, 45).atZone(zone).toInstant(), 1200.0)
+    private val previous = Point(at(0), 1200.0)
     private val current = Point(at(10), 0.0)
     private fun history(yesterday: Point?, today: Point?): Snapshots {
         val series = Series(List(5) { null } + listOf(yesterday, today), date.minusDays(6), zone.id, at(10))
@@ -33,6 +33,9 @@ class HorizonTest {
         assertNull(history(previous, null).horizon(at(20), zone).yesterday)
         assertNull(history(null, current).horizon(at(20), zone).yesterday)
         assertNull(history(previous, current).horizon(at(19), ZoneOffset.UTC).steps)
+        assertNull(history(previous.copy(at = at(0).minusSeconds(60)), current).horizon(at(19), zone).yesterday)
+        val retained = history(previous, current).mapValues { it.value.first to "DENIED" }
+        assertNull(retained.horizon(at(19), zone).yesterday)
     }
 
     @Test fun spanWithoutStagesDoesNotBecomeRecordedSleep() {

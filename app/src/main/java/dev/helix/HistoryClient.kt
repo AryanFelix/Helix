@@ -55,6 +55,7 @@ class HistoryClient {
         return permissions.filterKeys { audit.rows.getValue(it).support == Support.YES }.values.toSet()
     }
 
+    val activity = mutableMapOf<Metric, ActivityWindow>()
     val completed = mutableMapOf<Metric, Series>()
     private val origins = setOf(DataOrigin(ZEPP))
 
@@ -72,7 +73,13 @@ class HistoryClient {
             progress("${metric.name.replace('_', ' ')} · page ${++pageNumber}")
             try {
                 // Include sessions beginning before the first local midnight.
-                val from = if (metric == Metric.SLEEP) week.midnight(-7) else week.start
+                val from = when (metric) {
+                    Metric.SLEEP -> week.midnight(-7)
+                    Metric.ACTIVE_CALORIES, Metric.DISTANCE -> week.midnight(-1)
+                    else -> week.start
+                }
+                val window = if (metric.auditLabel != null)
+                    activity.getOrPut(metric) { ActivityWindow(week, metric) } else null
                 val page = client.readRecords(ReadRecordsRequest(
                     recordType = types.getValue(metric),
                     timeRangeFilter = TimeRangeFilter.between(from, week.end),
@@ -83,14 +90,16 @@ class HistoryClient {
                 for (record in page.records) {
                     currentCoroutineContext().ensureActive()
                     val meta = record.metadata
-                    if (metric.auditLabel != null) {
-                        val start = when (record) {
-                            is ExerciseSessionRecord -> record.startTime
-                            is ActiveCaloriesBurnedRecord -> record.startTime
-                            is DistanceRecord -> record.startTime
+                    if (window != null) {
+                        if (meta.dataOrigin.packageName != ZEPP) continue
+                        val interval = when (record) {
+                            is ExerciseSessionRecord -> ActivityInterval(record.startTime, record.endTime, type = record.exerciseType)
+                            is ActiveCaloriesBurnedRecord -> ActivityInterval(record.startTime, record.endTime, record.energy.inKilocalories)
+                            is DistanceRecord -> ActivityInterval(record.startTime, record.endTime, record.distance.inMeters)
                             else -> error("Unexpected activity type")
                         }
-                        activityEvidence(week, meta.dataOrigin.packageName, start)?.let(evidence::add)
+                        window.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, interval)
+                        activityEvidence(week, meta.dataOrigin.packageName, interval.start)?.let(evidence::add)
                         continue
                     }
                     if (meta.dataOrigin.packageName != ZEPP) continue
@@ -126,7 +135,17 @@ class HistoryClient {
                     if (last != null) evidence.add(Evidence(week.day(last.at), Writer.ZEPP))
                     candidates.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, points)
                 }
-                if (page.pageToken == null && metric.auditLabel == null) {
+                if (page.pageToken == null && window != null) {
+                    completed[metric] = window.project { request ->
+                        val result = client.aggregate(request)
+                        val value = when (metric) {
+                            Metric.ACTIVE_CALORIES -> result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                            Metric.DISTANCE -> result[DistanceRecord.DISTANCE_TOTAL]?.inMeters
+                            else -> error("Unexpected aggregation")
+                        }
+                        ProviderTotal(value, result.dataOrigins)
+                    }
+                } else if (page.pageToken == null) {
                     completed[metric] = if (metric == Metric.STEPS) stepSeries(week) { request ->
                         val result = client.aggregate(request)
                         check(result.dataOrigins.all { it.packageName == ZEPP })

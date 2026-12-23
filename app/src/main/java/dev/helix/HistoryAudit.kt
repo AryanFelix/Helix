@@ -12,7 +12,7 @@ enum class Writer { ZEPP, GADGETBRIDGE, PHONE_METADATA, OTHER_OR_UNKNOWN }
 enum class Provider { AVAILABLE, UNAVAILABLE, UPDATE_REQUIRED, ERROR }
 enum class Support { YES, NO, UNKNOWN }
 enum class Access { UNCHECKED, GRANTED, DENIED, REVOKED }
-enum class Outcome { NOT_RUN, COMPLETE, LIMIT, REPEATED_TOKEN, RATE_LIMIT, STORAGE_ERROR, CANCELLED, TIMEOUT, API_ERROR, ACCESS_ERROR, UNSUPPORTED }
+enum class Outcome { NOT_RUN, COMPLETE, LIMIT, REPEATED_TOKEN, RATE_LIMIT, STORAGE_ERROR, CANCELLED, TIMEOUT, UNVERIFIED_TOTAL, API_ERROR, ACCESS_ERROR, UNSUPPORTED }
 
 fun classify(origin: String, phone: Boolean): Writer = when (origin) {
     ZEPP -> Writer.ZEPP
@@ -112,6 +112,8 @@ class HistoryAudit {
             } catch (_: UnsupportedOperationException) {
                 group.forEach { it.support = Support.NO }
                 Outcome.UNSUPPORTED
+            } catch (_: UnverifiedTotal) {
+                Outcome.UNVERIFIED_TOTAL
             } catch (_: QuotaExceeded) {
                 unfinished(Outcome.RATE_LIMIT)
                 return
@@ -125,7 +127,7 @@ class HistoryAudit {
     fun render() = buildString {
         appendLine("Helix history import · Zepp filter · seven days · provider=$provider")
         appendLine("Counts are observations only. Incomplete queries cannot establish absence.")
-        appendLine("Activity counts are Zepp records by start date. No activity totals or session matching.")
+        appendLine("Activity counts are Zepp records by start date. No amounts or session details in this report.")
         appendLine("Writer or phone metadata does not identify the wearable. STAGES counts stage entries.")
         rows.forEach { (metric, row) -> appendLine("${metric.name} ${row.summary()}") }
     }

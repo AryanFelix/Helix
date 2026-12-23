@@ -7,9 +7,9 @@
 | Live pulse, battery | User-started standard Bluetooth collection | Confirmed by earlier phone report including background receipts. RR absent in observed samples. |
 | Sleep and stages, HR, resting HR, HRV, SpO₂, respiration, steps | Zepp-filtered Health Connect history | Confirmed by earlier user reports. Counts establish coverage only. Mixed step writers prompted filtering. |
 | Skin temperature change | Optional Health Connect delta read | Confirmed complete empty query. Sensor and export coverage unresolved. |
-| Exercise sessions | READ_EXERCISE · record and date counts only | Awaiting phone evidence |
-| Active calories | READ_ACTIVE_CALORIES_BURNED · coverage only, excludes basal energy | Awaiting phone evidence |
-| Distance | READ_DISTANCE · independent coverage only | Awaiting phone evidence |
+| Exercise sessions | READ_EXERCISE · session history and elapsed spans | Awaiting phone evidence |
+| Active calories | READ_ACTIVE_CALORIES_BURNED · verified daily aggregate, excludes basal energy | Awaiting phone evidence |
+| Distance | READ_DISTANCE · independent verified daily aggregate | Awaiting phone evidence |
 | Exertion, readiness, proprietary summaries and device controls | No implemented external access | Zepp screens alone cannot establish an API |
 
 [SDK evidence and permission scope](history.md) · [Device roadmap](zepp.md). All history is read on demand. Zepp identifies the writer only.

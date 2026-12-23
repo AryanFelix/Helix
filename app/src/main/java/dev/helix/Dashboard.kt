@@ -114,8 +114,8 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
     val incomplete = data.values.map { it.second }.filterNot { it in setOf("COMPLETE", "UNSUPPORTED") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Masthead(last, now, history.busy, refresh)
-        if (!history.busy && history.activityResults.isEmpty()) {
-            Text("Refresh also checks Zepp exercise, active calories and distance coverage. Choose which reads to allow.",
+        if (!history.busy && Tile.EXERCISE !in data) {
+            Text("Refresh imports Zepp workouts, active energy and distance. Choose which reads to allow.",
                 color = muted, style = MaterialTheme.typography.bodySmall)
         }
         if (last == null && !history.busy) {

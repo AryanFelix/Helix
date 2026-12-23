@@ -5,6 +5,7 @@ import java.time.format.DateTimeFormatter
 
 enum class Tile {
     HEART_RATE, RESTING_HEART_RATE, HRV, STEPS, SPO2, RESPIRATION, SKIN,
+    EXERCISE, ACTIVE_CALORIES, DISTANCE,
     LEGACY_SLEEP, MAIN_SPAN_V2, ASLEEP_V2, SESSION_HRV_V2
 }
 
@@ -140,7 +141,7 @@ fun project(source: HistoryClient, states: Map<Metric, String>): Projection {
     val status = mutableMapOf<Tile, String>()
     val values = mutableMapOf<Tile, Series>()
     for ((metric, state) in states) {
-        if (metric.auditLabel != null || metric == Metric.SLEEP || metric == Metric.STAGES) continue
+        if (metric == Metric.SLEEP || metric == Metric.STAGES) continue
         val tile = Tile.valueOf(metric.name)
         status[tile] = state
         if (state == "COMPLETE") source.completed[metric]?.let { values[tile] = it }

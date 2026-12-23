@@ -1,5 +1,7 @@
 # Protected distribution from main
 
+Permanent signing is intentionally deferred for activity history development. Release gates stay unchanged.
+
 ## One-time owner setup
 
 1. On a trusted workstation use Bash, Git, OpenSSL, JDK 17 with keytool, base64 and a recent GitHub CLI authenticated as a repository administrator with Actions variable, workflow and environment secret access. In Settings → Environments create or edit **helix-release**. Require a trusted reviewer. Under **Selected branches and tags**, remove the former phase rule and allow only the **branch** `main`, with no tags. Protect main against unreviewed changes.
