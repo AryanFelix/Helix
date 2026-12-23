@@ -12,6 +12,14 @@ Confirmed by private top-level UI review. These are product labels only. Visibil
 
 ## Next evidence
 
-Review the first private activity coverage report on the phone before considering any connection to evening effort. Separate active energy from resting or total energy, verify writer, units, overlap and date coverage, and keep missing values empty. Actual Zepp activity export remains unverified. Step volume alone cannot represent workout intensity.
+Use anonymous writer counts to investigate gaps. Separate active energy from resting or total energy, verify writer, units, overlap and date coverage, and keep missing values empty. Exercise and active energy export remain unverified. Step volume alone cannot represent workout intensity.
 
 For device features, first identify public APIs and firmware support, then test coexistence with Zepp without changing pairing. Standard heart-rate subscription requires the user to enable broadcast in Zepp. It establishes no ability to change that setting from Helix.
+
+## Sync evidence · 2026-12-23 UTC
+
+**Confirmed by phone report.** Distance reached Health Connect from the Zepp writer. Exercise and active energy had no observed starts. The result establishes no universal export list.
+
+**Confirmed by [AndroidX SDK inspection](history.md).** HealthConnectClient exposes Android Health Connect settings. A Helix read grant is separate from a writer’s authorization. The relevant controls are Health Connect app permissions for Zepp writes and Helix reads. Helix neither inspects another app’s grants nor changes settings.
+
+**Likely, not verified.** Upstream sync timing, per-type write settings, absence of recorded sessions in the window or a Zepp export limitation could explain the gaps. A connected-service integration in Zepp, where offered, may expose additional sync controls. The [source comparison](activity.md) narrows these possibilities without changing pairing. A vendor type list and exact Zepp menu path could not be verified. The network proxy returned 403 for [Amazfit support](https://support.amazfit.com/en/), [Helio Strap product documentation](https://www.amazfit.com/products/helio-strap), the [Zepp listing](https://play.google.com/store/apps/details?id=com.huami.watch.hmwatchmanager) and [Google support](https://support.google.com/android/answer/12201227). Apple Health, Zepp Life, Google Fit and CSV exports do not document this Android write path.

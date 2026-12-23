@@ -28,7 +28,8 @@ class Coverage {
     var support = Support.UNKNOWN
     var access = Access.UNCHECKED
     var outcome = Outcome.NOT_RUN
-    private var count = 0
+    var count = 0
+        private set
     private val days = mutableSetOf<Int>()
     private val writers = mutableSetOf<Writer>()
 

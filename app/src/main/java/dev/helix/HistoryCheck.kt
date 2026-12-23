@@ -129,7 +129,8 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
             activityResults = audit.rows.mapNotNull { (metric, row) ->
                 metric.auditLabel?.let { "$it · ${row.activityStatus()}" }
             }
-            lastChecks = (listOf(diagnostics.trim()) + source.activity.values.map { it.summary() }).joinToString("\n")
+            lastChecks = (listOf(diagnostics.trim()) + source.activity.values.map { it.summary() } +
+                source.sources.map { (metric, counts) -> "All writers $metric ${counts.summary()}" }).joinToString("\n")
             val report = audit.render() + lastChecks + "\n"
             val saved = withContext(Dispatchers.IO) { runCatching { store.save(report) }.getOrNull() }
             if (saved != null) file = saved

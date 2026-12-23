@@ -40,6 +40,8 @@ fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
             for (metric in hidden) {
                 Text(titles.getValue(metric), style = MaterialTheme.typography.titleSmall)
                 Text(data.availability(metric).explanation)
+                if (metric in activityTiles && data.availability(metric).cause == Availability.NO_RECORDS)
+                    Text("Zepp may not have shared this data. An empty result does not measure activity.")
                 if (metric == Tile.SKIN) Text("Helix reads changes from a baseline. Zepp may not share these with Health Connect.")
             }
         }

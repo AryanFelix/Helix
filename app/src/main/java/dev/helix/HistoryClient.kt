@@ -55,6 +55,7 @@ class HistoryClient {
         return permissions.filterKeys { audit.rows.getValue(it).support == Support.YES }.values.toSet()
     }
 
+    val sources = mutableMapOf<Metric, SourceCounts>()
     val activity = mutableMapOf<Metric, ActivityWindow>()
     val completed = mutableMapOf<Metric, Series>()
     private val origins = setOf(DataOrigin(ZEPP))
@@ -154,14 +155,46 @@ class HistoryClient {
                 }
                 AuditPage(evidence, page.pageToken)
             } catch (e: Exception) {
-                if (android.os.Build.VERSION.SDK_INT >= 34 && listOf(e, e.cause).any {
-                        it is android.health.connect.HealthConnectException &&
-                            it.errorCode == android.health.connect.HealthConnectException.ERROR_RATE_LIMIT_EXCEEDED
-                    })
-                    throw QuotaExceeded()
-                throw e
+                throw normalize(e)
             }
         }
+
+        // Run last, inside the same refresh deadline. No writes to completed or audit.
+        for (metric in audit.sourceChecks()) {
+            val counts = SourceCounts()
+            sources[metric] = counts
+            counts.scan { token ->
+                try {
+                    val page = client.readRecords(ReadRecordsRequest(
+                        recordType = types.getValue(metric),
+                        timeRangeFilter = TimeRangeFilter.between(week.start, week.end),
+                        dataOriginFilter = emptySet(), pageSize = HistoryAudit.PAGE_SIZE, pageToken = token
+                    ))
+                    for (record in page.records) {
+                        currentCoroutineContext().ensureActive()
+                        val start = when (record) {
+                            is ExerciseSessionRecord -> record.startTime
+                            is ActiveCaloriesBurnedRecord -> record.startTime
+                            else -> error("Unexpected source type")
+                        }
+                        counts.observe(week, start, record.metadata.dataOrigin.packageName)
+                    }
+                    page.pageToken
+                } catch (e: Exception) {
+                    throw normalize(e)
+                }
+            }
+            if (counts.rateLimited) break
+        }
+    }
+
+    private fun normalize(e: Exception): Exception {
+        if (android.os.Build.VERSION.SDK_INT >= 34 && listOf(e, e.cause).any {
+                it is android.health.connect.HealthConnectException &&
+                    it.errorCode == android.health.connect.HealthConnectException.ERROR_RATE_LIMIT_EXCEEDED
+            })
+            return QuotaExceeded()
+        return e
     }
 
 }
