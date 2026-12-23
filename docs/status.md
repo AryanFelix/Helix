@@ -1,4 +1,4 @@
-# Handover · Phase 2A
+# Handover · Signing, availability and design selection
 
 See the latest entry below for current verification and phone checks.
 
@@ -71,3 +71,13 @@ Home selects steps only for the current calendar date with matching time zone ru
 **Confirmed by simulation.** Reviewed all three screens with synthetic data in light and dark Robolectric API 35 renders. No personal files or screenshots were added. Next, use the [phone runbook](device.md) to check large text, rollover and a partial refresh, then navigate, rotate and share during collection. Phase 2A has no physical validation yet.
 
 Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. All 46 tests passed with zero skips. Lint found zero errors and one OldTargetApi warning for target 35. The APK signature verified. The merged manifest disables backups and has no Internet or health write permission.
+
+## Corrective milestone · protected updates and useful metrics
+
+Confirmed by historical APK inspection. Two recent CI releases had different Android debug certificates. See [migration and owner setup](signing.md). GitHub rejected Actions secret access. Publishing remains disabled until a trusted owner configures a restricted environment, backs up the key and enables distribution. Never publish another ephemeral debug build.
+
+Confirmed locally with synthetic inputs. Two release builds (codes 8 and 9) passed certificate verification with the same disposable identity. Missing secrets failed closed. Exercised the setup script twice with a local mock CLI and verified the generated key was reused. The protected production key and real phone upgrade remain unverified.
+
+The command `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` passed 49 tests without failures or skips. Lint reported one existing OldTargetApi warning. The merged manifest still excludes backups and Internet access. Empty Zepp skin-temperature results now have an optional explanation. No new mapping, permission or pairing change.
+
+Next decision — [select a native Home design](../design/README.md). Five synthetic API 35 renders were inspected, including both Home proposals and shared metric views. They stay outside production. Confirm the chosen responsive layout with larger text and TalkBack during implementation. No design or owner-signed update has been tested on the phone.

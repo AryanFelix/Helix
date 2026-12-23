@@ -16,3 +16,11 @@ Read pages of 1,000 until no token remains. Limit to 50 pages per type and two m
 - [Main sleep, recorded time asleep and session HRV](sleep.md) use version 2 definitions. The latest provider readings remain independent.
 - Steps use Health Connect COUNT_TOTAL once per local day filtered to Zepp. The provider resolves intervals. Helix never adds raw overlapping records or other writers. The last available date is labelled because an aggregate has no single measurement time. Provider-specific duplicate handling needs phone comparison.
 - The large value is the latest nonmissing day. The seven smaller values show dated daily points rounded for display. Dashes mean missing. Import age refers to cache refresh, independent of measurement age.
+
+## Availability and skin temperature
+
+Confirmed by user report. The Zepp-filtered temperature read completed with permission and no records. That describes this query window. Device support and Zepp export policy remain open questions.
+
+Confirmed by [AndroidX source inspection](https://github.com/androidx/androidx/blob/92a57906e313d9d88fa6a6563620aee20071a796/health/connect/connect-client/src/main/java/androidx/health/connect/client/records/SkinTemperatureRecord.kt) on 2026-12-23 UTC, Apache-2.0. SkinTemperatureRecord carries changes from a baseline. Even when the baseline is omitted, deltas are relative to an unspecified baseline. Helix uses only the latest in-window Zepp delta per day. An absolute body temperature, a baseline alone and a relative change have different meanings. No additional permission or conversion is appropriate. No verified Zepp export mapping was found. If Zepp later writes matching deltas they will appear on refresh without pairing changes.
+
+The dashboard distinguishes usable readings, completed queries without usable readings, missing access, unavailable Health Connect features, incomplete imports and retained snapshots. No earlier snapshot is inferred for an unchecked type. Retained data keeps the failure reason. Empty optional series disappear from the picker. Measured zero and a missing day remain distinct. A successful empty window still replaces earlier history, in keeping with bounded source reconciliation.

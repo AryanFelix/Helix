@@ -1,4 +1,8 @@
-# Helix · Phase 2A
+# Helix · Android companion
+
+[Compare the two synthetic native design concepts](design/README.md) · [Protected signing setup](docs/signing.md)
+
+The current interface keeps usable metrics in Trends. Open **Why are some metrics missing?** for empty results, permission issues and refresh failures. Older data stays dated. The proposed redesign awaits selection.
 
 **Open Helix → Refresh if needed → View summaries and trends**
 
@@ -14,11 +18,11 @@ The dashboard separates latest HRV from the [Helix main-session median](docs/sle
 
 ## Install on Samsung without building
 
-Sign in to GitHub and open [Android diagnostics runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush). Pick the successful **push** for the intended commit. In **Artifacts**, download `helix-<commit>-apk-sha256-<digest>` within seven days. PR checks only verify the app.
+After [owner setup](docs/signing.md), sign in to GitHub and open the [branch push runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
 
-1. Extract the ZIP with My Files. Check that it contains only `app-debug.apk` and `app-debug.apk.sha256`. Use a trusted offline SHA-256 tool on the APK and compare all 64 hex characters with the checksum file and the artifact name suffix. On Linux, run `sha256sum -c app-debug.apk.sha256` in the extracted folder. Stop on mismatch.
-2. Open the APK. When prompted, temporarily allow **Install unknown apps** for the app opening it, such as My Files. Install Helix, then search Settings for **Install unknown apps** and turn that source off. Alternatively use `adb install -r app-debug.apk` from the extracted folder with USB debugging temporarily enabled.
-3. CI debug keys can change between runs. For an incompatible signature, uninstall only Helix (clears its app data), then install the verified APK again. Leave Zepp paired. See the [phone runbook](docs/device.md).
+   - Extract the ZIP with My Files. Expect only `helix.apk` and `helix.apk.sha256`. Compare all 64 SHA-256 digits using a trusted offline tool or run `sha256sum -c helix.apk.sha256` on Linux. Stop on mismatch.
+   - Open the verified APK, temporarily permit installation from the chosen file app and revoke **Install unknown apps** for that app immediately afterward. Optional ADB alternative on a trusted computer with USB debugging temporarily enabled — `adb install -r helix.apk`.
+   - The first transition from a runner debug key to the protected key can require uninstalling Helix once. This erases local data. Save needed reports privately first. Keep Zepp paired. For later signature conflicts stop and check the certificate before touching local data.
 
 ## Build locally
 

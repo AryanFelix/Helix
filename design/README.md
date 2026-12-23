@@ -1,0 +1,44 @@
+# Helix · native Android direction
+
+Static design selection only. All five artboards use synthetic values, Android Jetpack Compose, a 412 × 892 dp phone viewport and Robolectric API 35 native graphics. Nothing here enters the APK. Neither proposal changes calculations. The availability screen illustrates independent cases.
+
+| A · Horizon | B · Daily signals |
+|---|---|
+| ![Sleep-led overview](0.png) | ![Four equal signal panels](1.png) |
+
+**Recommend A.** It answers the morning question first, pairs the session median with its sleep context and leaves room for individual measurement ages. The abstract folded line texture is decorative. It carries no sensor information. B gives equal emphasis to four seven-day patterns and fits frequent daytime comparison, but uses more space for charts with sparse coverage.
+
+| Trends | Day detail | Availability examples |
+|---|---|---|
+| ![Trend rows](2.png) | ![Session HRV inspection](3.png) | ![Explanations and next actions](4.png) |
+
+## Native design system
+
+- Charcoal #101216, raised surface #1B1E24, text #F6F7FA and supporting text #ABB3BE. Ice identifies sleep, lilac identifies session HRV, coral identifies pulse, lime marks movement and primary actions. Repeat meaning in text and units.
+- Condensed, tabular numerals. Use the system sans for labels. Keep 20–22 dp margins, 48 dp touch targets and Material navigation semantics. For production, reflow into a single column at larger font scales and preserve selected date and scroll across resizing.
+- Bars represent duration and totals from zero. Points represent observations and session medians. A dash breaks the series. Open a metric to inspect the dated value and measurement window. Animate only the selection highlight over 160 ms, respecting motion settings. Static artboards do not demonstrate interactions, dynamic type or performance.
+- Keep readings private. A hidden optional metric belongs in the availability explanation until there is a usable observation. Offer the existing Bluetooth start/stop control independent of import state.
+
+## Sources inspected 2026-12-23 UTC
+
+Local instruction review and generic design queries only. No telemetry or personal data. No third-party design code, assets or fonts copied.
+
+- [Impeccable](https://github.com/pbakaus/impeccable/tree/e5dff61ece40654c2c8e7eb0b8149eab3c3b25f7/skill) · Apache-2.0. Design lead. Applied new-work, Operate, Android and craft-floor references for hierarchy, contrast and rendered review. The launcher engine was unavailable.
+- [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/da1055ec70df4e4945eb4250e13aeacc01411ae7) · MIT. Local design system search and explicit jetpack-compose stack guidance. Used contrast, typography and UI state guidance. Omitted marketing layout suggestions.
+- [Android skills](https://github.com/android/skills/tree/8e780adf75c24cefcd8d0f239c4b9cd0a4227724/jetpack-compose) · Apache-2.0. Compose performance and adaptive guidance inform state ownership and the production reflow plan. No Navigation 3 migration or performance benchmark.
+- [Public third-party WHOOP UI interpretation](https://github.com/MaybeTarun/WhoopUIClone/tree/dd678c3900bff7e33a6968c63363dde07237609f/components) · no licence declared. Reviewed visual hierarchy only. Dense domain rows, high contrast labels and clear drill-down affordances informed the brief. WHOOP’s official website and Play listing were inaccessible from this workspace, so current first-party visual parity is unverified.
+
+## Reproduce
+
+With the README toolchain on Linux and a clean test source directory, run from the repository root. The render harness writes five PNGs to /tmp. Keep it separate from the regression suite.
+
+```bash
+(
+  set -eu
+  target=app/src/test/java/dev/helix/ConceptRender.kt
+  test ! -e "$target"
+  cp design/ConceptRender.kt "$target"
+  trap 'rm -f "$target"' EXIT
+  ./gradlew :app:testDebugUnitTest --tests '*ConceptRender' --rerun-tasks
+)
+```
