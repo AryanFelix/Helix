@@ -24,32 +24,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/phase-0/data-access'
         timeout-minutes: 12
         run: |
-          sudo chmod 666 /dev/kvm
+          sudo chown "$USER" /dev/kvm
           JAVA_HOME="$JAVA_HOME_21_X64" scripts/check-upgrade.sh
       - name: Distribution status
         if: github.event_name == 'push' && vars.HELIX_DISTRIBUTE != 'true'
         run: echo "::notice::Verification only. Distribution disabled until the owner completes docs/signing.md."
-
-  # Temporary public metadata comparison for the two pre-migration builds.
-  prior-certificates:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/phase-0/data-access'
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: read
-    steps:
-      - name: Inspect public APK certificates while artifacts remain available
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for id in 17614661819 17615961654; do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > old.zip; then
-              unzip -p old.zip app-debug.apk > old.apk
-              echo "Artifact $id"
-              "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs old.apk | grep 'certificate SHA-256 digest' | sed "s/^/::notice::Artifact $id /"
-            else
-              echo "::notice::Artifact $id no longer accessible"
-            fi
-          done
 
   distribute:
     needs: verify

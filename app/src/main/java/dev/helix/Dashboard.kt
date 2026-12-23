@@ -141,24 +141,32 @@ private fun Summary(data: Snapshots, now: Instant) {
             Text("Ended ${main.date.format(dayFormat)} · ${age(span.at, now)}")
             Text(data.forSession(Tile.ASLEEP_V2, span).display(Tile.ASLEEP_V2), style = style.displaySmall)
             Text("Recorded asleep · ${span.display(Tile.MAIN_SPAN_V2)} span")
-            HorizontalDivider()
-            Text("Session HRV median", style = style.labelLarge)
-            Text(data.forSession(Tile.SESSION_HRV_V2, span).display(Tile.SESSION_HRV_V2), style = style.headlineSmall)
+            if (data.availability(Tile.SESSION_HRV_V2).visible) {
+                HorizontalDivider()
+                Text("Session HRV median", style = style.labelLarge)
+                Text(data.forSession(Tile.SESSION_HRV_V2, span).display(Tile.SESSION_HRV_V2), style = style.headlineSmall)
+            }
         }
         Previous(data, Tile.MAIN_SPAN_V2, now)
     }
-    Panel {
-        val resting = Tile.RESTING_HEART_RATE
-        val point = data[resting]?.first?.days?.lastOrNull { it != null }
-        Text("Resting heart rate", style = style.titleMedium)
-        Text(point.display(resting), style = style.headlineSmall)
-        if (point != null) Text("Measured ${age(point.at, now)}", style = style.bodyMedium)
-        Previous(data, resting, now)
-        HorizontalDivider()
-        Text("Today’s steps · Zepp", style = style.titleMedium)
-        val steps = data[Tile.STEPS]?.first?.today(now, ZoneId.systemDefault())
-        Text(steps.display(Tile.STEPS), style = style.headlineSmall)
-        Previous(data, Tile.STEPS, now)
+    val showResting = data.availability(Tile.RESTING_HEART_RATE).visible
+    val showSteps = data.availability(Tile.STEPS).visible
+    if (showResting || showSteps) Panel {
+        if (showResting) {
+            val resting = Tile.RESTING_HEART_RATE
+            val point = data[resting]?.first?.days?.lastOrNull { it != null }
+            Text("Resting heart rate", style = style.titleMedium)
+            Text(point.display(resting), style = style.headlineSmall)
+            if (point != null) Text("Measured ${age(point.at, now)}", style = style.bodyMedium)
+            Previous(data, resting, now)
+        }
+        if (showResting && showSteps) HorizontalDivider()
+        if (showSteps) {
+            Text("Today’s steps · Zepp", style = style.titleMedium)
+            val steps = data[Tile.STEPS]?.first?.today(now, ZoneId.systemDefault())
+            Text(steps.display(Tile.STEPS), style = style.headlineSmall)
+            Previous(data, Tile.STEPS, now)
+        }
     }
     Text("Zepp writes this history. Device unverified. Explore dates and calculations in Trends.",
         style = style.bodySmall)
@@ -224,7 +232,10 @@ private fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boo
         if (history.message.isNotEmpty()) Text(history.message)
         if (!history.busy && history.lastChecks.isNotEmpty()) Text(history.lastChecks)
         if (history.file != null) Button(shareHistory, enabled = !history.busy) { Text("Share history report (.txt)") }
-        for ((tile, result) in history.dashboard) Text("${titles[tile]} · ${result.second.replace('_', ' ')}")
+        for ((tile, result) in history.dashboard) {
+            Text("${titles[tile]} · ${history.dashboard.availability(tile).explanation}")
+            if (result.second != "COMPLETE") Text(result.second.replace('_', ' '), style = MaterialTheme.typography.labelSmall)
+        }
     }
     Panel {
         Text("Bluetooth", style = MaterialTheme.typography.titleLarge)

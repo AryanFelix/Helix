@@ -18,12 +18,29 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun Trends(data: Snapshots, now: Instant) {
-    val options = titles.keys.filter { it != Tile.LEGACY_SLEEP || it in data }
+    val options = data.selectableMetrics()
     var chosen by rememberSaveable { mutableStateOf(Tile.ASLEEP_V2) }
-    val tile = chosen.takeIf { it in options } ?: options.first()
+
     var menu by remember { mutableStateOf(false) }
     var explain by rememberSaveable { mutableStateOf(false) }
     Text("Seven days · Zepp", style = MaterialTheme.typography.titleMedium)
+    val hidden = titles.keys.filter { it != Tile.LEGACY_SLEEP && it !in options }
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    if (options.isEmpty()) Text("No readings to plot. Sync Zepp and refresh on Home.")
+    if (hidden.isNotEmpty()) {
+        TextButton({ showHidden = !showHidden }) {
+            Text(if (showHidden) "Hide unavailable metrics" else "Why are some metrics missing?")
+        }
+        if (showHidden) Panel {
+            for (metric in hidden) {
+                Text(titles.getValue(metric), style = MaterialTheme.typography.titleSmall)
+                Text(data.availability(metric).explanation)
+                if (metric == Tile.SKIN) Text("Helix reads changes from a baseline. Zepp may not share these with Health Connect.")
+            }
+        }
+    }
+    if (options.isEmpty()) return
+    val tile = chosen.takeIf { it in options } ?: options.first()
     Box {
         OutlinedButton({ menu = true }, Modifier.fillMaxWidth()) { Text("${titles[tile]}   ▾") }
         DropdownMenu(menu, { menu = false }) {

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Dedicated, disposable Actions emulator only. No connected personal devices.
 set -euo pipefail
+trap 'echo "::error::Upgrade harness failed at line $LINENO (exit $?)"' ERR
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
 [[ "${GITHUB_ACTIONS:-}" == true && -c /dev/kvm ]]
 export ANDROID_SERIAL=emulator-5554
 image='system-images;android-35;google_apis;x86_64'
@@ -17,11 +19,11 @@ signer() {
 before=$(signer "$apk")
 after=$(signer "$RUNNER_TEMP/current.apk")
 [[ -n "$before" && "$before" == "$after" ]]
-adb wait-for-device
+timeout 120 adb wait-for-device
 until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do sleep 2; done
 adb install "$apk"
 adb shell am start -W -n dev.helix/.MainActivity
-sleep 3
+sleep 6
 adb shell am force-stop dev.helix
 adb exec-out run-as dev.helix cat databases/dashboard.db > "$RUNNER_TEMP/before.db"
 python3 - <<'PY'
@@ -32,7 +34,7 @@ PY
 adb shell -T 'run-as dev.helix sh -c "cat > databases/dashboard.db"' < "$RUNNER_TEMP/before.db"
 adb install -r "$RUNNER_TEMP/current.apk"
 adb shell am start -W -n dev.helix/.MainActivity
-sleep 3
+sleep 6
 adb shell pidof dev.helix >/dev/null
 adb exec-out run-as dev.helix cat databases/dashboard.db > "$RUNNER_TEMP/after.db"
 python3 - <<'PY'
