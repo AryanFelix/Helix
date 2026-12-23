@@ -64,8 +64,9 @@ jobs:
       - run: python3 scripts/validation.py stage validation
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: phone
         with:
-          name: PHONE-TEST-${{ github.sha }}
+          name: PHONE-TEST-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             validation/PHONE-TEST/helix-2.4-debug.apk
             validation/PHONE-TEST/helix-2.4-debug.apk.sha256
@@ -76,12 +77,14 @@ jobs:
           compression-level: 0
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
-          name: PHONE-TEST-${{ github.sha }}
+          artifact-ids: ${{ steps.phone.outputs.artifact-id }}
+          merge-multiple: true
           path: received/PHONE-TEST
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: inspection
         with:
-          name: UNSIGNED-INSPECTION-${{ github.sha }}
+          name: UNSIGNED-INSPECTION-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             validation/UNSIGNED-INSPECTION/helix-2.4-release-unsigned.apk
             validation/UNSIGNED-INSPECTION/helix-2.4-release-unsigned.apk.sha256
@@ -92,7 +95,8 @@ jobs:
           compression-level: 0
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
-          name: UNSIGNED-INSPECTION-${{ github.sha }}
+          artifact-ids: ${{ steps.inspection.outputs.artifact-id }}
+          merge-multiple: true
           path: received/UNSIGNED-INSPECTION
       - name: Check downloaded contents against the staged builds
         run: |
