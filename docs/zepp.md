@@ -18,7 +18,7 @@ For device features, first identify public APIs and firmware support, then test 
 
 ## Sync evidence · 2026-12-23 UTC
 
-**Confirmed by phone report.** Distance reached Health Connect from the Zepp writer. Exercise and active energy had no observed starts. The result establishes no universal export list.
+**Confirmed by phone report.** Distance reached Health Connect from the Zepp writer. Exercise was empty across visible writers. Active energy appeared only outside Zepp. A writer can now be selected locally for this type alone. The result establishes no universal export list.
 
 **Confirmed by [AndroidX SDK inspection](history.md).** HealthConnectClient exposes Android Health Connect settings. A Helix read grant is separate from a writer’s authorization. The relevant controls are Health Connect app permissions for Zepp writes and Helix reads. Helix neither inspects another app’s grants nor changes settings.
 

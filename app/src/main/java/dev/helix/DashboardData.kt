@@ -45,17 +45,40 @@ class Candidates(private val week: Week) {
 
 // Cache only the dashboard projection. Every completed type replaces all seven slots,
 // including empty slots. Unfinished types retain their previous snapshot.
-class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 3) {
+class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 4) {
+    private fun createSelection(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS energy_choice(origin TEXT NOT NULL)")
+    }
+
+    fun energyOrigin() = readableDatabase.rawQuery("SELECT origin FROM energy_choice", null).use {
+        if (it.moveToFirst()) it.getString(0) else ZEPP
+    }
+
+    // One active partition. Evict the old energy snapshot and status atomically on change.
+    fun selectEnergy(origin: String) {
+        require(origin.isNotBlank())
+        writableDatabase.transaction {
+            if (energyOrigin() != origin) {
+                delete("days", "metric='ACTIVE_CALORIES'", null)
+                delete("results", "metric='ACTIVE_CALORIES'", null)
+                delete("energy_choice", null, null)
+                if (origin != ZEPP) execSQL("INSERT INTO energy_choice VALUES(?)", arrayOf(origin))
+            }
+        }
+    }
+
     private fun createWorkouts(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY, started INTEGER, ended INTEGER, sport INTEGER)")
     }
 
     override fun onCreate(db: SQLiteDatabase) {
+        createSelection(db)
         createWorkouts(db)
         db.execSQL("CREATE TABLE days(metric TEXT, slot INTEGER, measured INTEGER, amount REAL, detail TEXT, firstDay TEXT, zone TEXT, imported INTEGER, PRIMARY KEY(metric,slot))")
         db.execSQL("CREATE TABLE results(metric TEXT PRIMARY KEY, state TEXT)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 4) createSelection(db)
         if (oldVersion < 3) createWorkouts(db)
         if (oldVersion == 1) {
             db.execSQL("UPDATE days SET metric='LEGACY_SLEEP' WHERE metric='SLEEP'")
@@ -63,9 +86,10 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
         }
     }
 
-    fun replace(series: Map<Tile, Series>, states: Map<Tile, String>) {
+    fun replace(series: Map<Tile, Series>, states: Map<Tile, String>, writer: String = ZEPP) {
         val db = writableDatabase
         db.transaction {
+            if (Tile.ACTIVE_CALORIES in states || Tile.ACTIVE_CALORIES in series) require(energyOrigin() == writer)
             if (Tile.MAIN_SPAN_V2 in series) {
                 delete("days", "metric='LEGACY_SLEEP'", null)
                 delete("results", "metric='LEGACY_SLEEP'", null)
@@ -122,6 +146,7 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
     fun clear() {
         writableDatabase.transaction {
             delete("workouts", null, null)
+            delete("energy_choice", null, null)
             delete("days", null, null)
             delete("results", null, null)
         }

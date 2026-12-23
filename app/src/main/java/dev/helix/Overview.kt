@@ -83,7 +83,7 @@ fun definition(tile: Tile) = when (tile) {
     Tile.SESSION_HRV_V2 -> "Helix median of Zepp RMSSD readings within the main session, including awake periods. Requires sleep and HRV from one refresh."
     Tile.HRV -> "Last Zepp RMSSD reading each day, at any time of day."
     Tile.EXERCISE -> "Completed Zepp sessions count once on their local start date. Elapsed time includes pauses and continues across midnight."
-    Tile.ACTIVE_CALORIES, Tile.DISTANCE -> "Zepp daily total across all activity. Active energy excludes basal energy. Overlaps and intervals crossing date or refresh boundaries leave gaps. No amount is assigned to a workout."
+    Tile.ACTIVE_CALORIES, Tile.DISTANCE -> "Selected writer’s daily total across all activity. Active energy excludes basal energy. Overlaps and intervals crossing date or refresh boundaries leave gaps. No amount is assigned to a workout."
     Tile.STEPS -> "Health Connect daily total filtered to Zepp. Today covers only the time up to refresh."
     Tile.LEGACY_SLEEP -> "Latest session span from an older version. Refresh to select main sessions."
     Tile.SKIN -> "Last Zepp temperature change relative to baseline for each day."

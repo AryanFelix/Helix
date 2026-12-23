@@ -6,6 +6,8 @@ import kotlinx.coroutines.ensureActive
 
 // A separate, transient counter. No records, origins or tokens in the result.
 class SourceCounts {
+    val writers = mutableMapOf<String, Int>()
+    val complete get() = outcome == Outcome.COMPLETE
     private var zepp = 0
     private var other = 0
     private var unknown = 0
@@ -13,6 +15,7 @@ class SourceCounts {
 
     fun observe(week: Week, start: java.time.Instant, origin: String) {
         if (!week.contains(start)) return
+        if (origin.isNotBlank()) writers[origin] = (writers[origin] ?: 0) + 1
         when {
             origin == ZEPP -> zepp++
             origin.isBlank() -> unknown++
@@ -59,6 +62,7 @@ class SourceCounts {
 
 internal fun HistoryAudit.sourceChecks() = listOf(Metric.EXERCISE, Metric.ACTIVE_CALORIES).filter {
     val row = rows.getValue(it)
-    row.access == Access.GRANTED && row.outcome == Outcome.COMPLETE && row.count == 0 &&
+    row.access == Access.GRANTED && ((it == Metric.ACTIVE_CALORIES && row.outcome == Outcome.UNVERIFIED_TOTAL) ||
+        (row.outcome == Outcome.COMPLETE && (it == Metric.ACTIVE_CALORIES || row.count == 0))) &&
         rows.values.none { entry -> entry.outcome == Outcome.RATE_LIMIT }
 }

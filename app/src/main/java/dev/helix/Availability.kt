@@ -3,10 +3,10 @@ package dev.helix
 enum class Availability(val label: String) {
     AVAILABLE("Available"),
     WITHHELD("Totals withheld · overlapping or boundary-crossing records"),
-    NO_RECORDS("No Zepp readings in these seven days"),
+    NO_RECORDS("No readings from this source in these seven days"),
     PERMISSION("Allow read access in Health Connect, then refresh"),
     UNSUPPORTED("This Health Connect feature is unavailable"),
-    UNVERIFIED("Could not verify the Zepp total · sync and refresh"),
+    UNVERIFIED("Could not verify the source total · sync and refresh"),
     FAILED("Import failed or incomplete · retry on Home"),
     RETAINED("Showing earlier data"),
     UNCHECKED("Refresh on Home to check")

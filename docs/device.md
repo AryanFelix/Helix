@@ -36,6 +36,8 @@ Samsung sleeping-app policies, radio loss and Android process termination can in
 
 ## Activity evidence and update continuity
 
+Optional active energy source — after Refresh history, open Trends and choose one writer, then refresh on Home. Switching clears only cached energy. Other metrics stay on Zepp. Do not share writer names or screenshots.
+
 Explore **Trends → Workouts → Show details** and the separate active energy and distance dates when available. Confirm local dates around midnight, gaps and partial labels. Private results can establish export coverage for that window only. No readings or screenshots are needed.
 
 **Sync Zepp → Refresh history → choose read permissions → Diagnostics → Share history report (.txt)**. No manual transcription. Keep Helix visible during refresh. The current session shows coverage in Diagnostics. After reopening, the last saved report remains shareable. Check exercise, active calories and distance independently. A denied or capped read cannot establish absence. A complete empty temperature read leaves hardware and export coverage unresolved.

@@ -37,7 +37,9 @@ val activityTiles = listOf(Tile.EXERCISE, Tile.ACTIVE_CALORIES, Tile.DISTANCE)
 val dailyTiles = activityTiles + Tile.STEPS
 
 // One instance per type per read. Neither record keys nor raw intervals enter reports.
-class ActivityWindow(private val week: Week, private val metric: Metric) {
+class ActivityWindow(private val week: Week, private val metric: Metric, energyOrigin: String = ZEPP) {
+    private val writer = if (metric == Metric.ACTIVE_CALORIES) energyOrigin else ZEPP
+    init { require(writer.isNotBlank()) }
     private val records = mutableMapOf<String, Pair<Instant, ActivityInterval>>()
     var duplicates = 0
         private set
@@ -49,7 +51,7 @@ class ActivityWindow(private val week: Week, private val metric: Metric) {
         private set
 
     fun put(origin: String, id: String, modified: Instant, interval: ActivityInterval) {
-        if (origin != ZEPP) return
+        if (origin != writer) return
         require(id.isNotBlank() && interval.start < interval.end)
         val old = records[id]
         if (old != null) {
@@ -75,7 +77,7 @@ class ActivityWindow(private val week: Week, private val metric: Metric) {
             Metric.DISTANCE -> DistanceRecord.DISTANCE_TOTAL
             else -> error("Unexpected activity metric")
         }
-        val origins = setOf(DataOrigin(ZEPP))
+        val origins = setOf(DataOrigin(writer))
         val days = (0..6).map { slot ->
             currentCoroutineContext().ensureActive()
             val start = week.midnight(slot)

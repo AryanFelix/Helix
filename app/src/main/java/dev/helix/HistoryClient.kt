@@ -33,7 +33,9 @@ private val types: Map<Metric, KClass<out Record>> = mapOf(
 internal fun activityEvidence(week: Week, origin: String, start: Instant): Evidence? =
     if (origin == ZEPP && week.contains(start)) Evidence(week.day(start), Writer.ZEPP) else null
 
-class HistoryClient {
+class HistoryClient(val energyOrigin: String = ZEPP) {
+    init { require(energyOrigin.isNotBlank()) }
+    internal fun writer(metric: Metric) = if (metric == Metric.ACTIVE_CALORIES) energyOrigin else ZEPP
     var sleepInputs: SleepInputs? = null
     val audit = HistoryAudit()
     private lateinit var client: HealthConnectClient
@@ -58,7 +60,6 @@ class HistoryClient {
     val sources = mutableMapOf<Metric, SourceCounts>()
     val activity = mutableMapOf<Metric, ActivityWindow>()
     val completed = mutableMapOf<Metric, Series>()
-    private val origins = setOf(DataOrigin(ZEPP))
 
     suspend fun read(progress: (String) -> Unit) {
         val granted = client.permissionController.getGrantedPermissions()
@@ -80,11 +81,11 @@ class HistoryClient {
                     else -> week.start
                 }
                 val window = if (metric.auditLabel != null)
-                    activity.getOrPut(metric) { ActivityWindow(week, metric) } else null
+                    activity.getOrPut(metric) { ActivityWindow(week, metric, energyOrigin) } else null
                 val page = client.readRecords(ReadRecordsRequest(
                     recordType = types.getValue(metric),
                     timeRangeFilter = TimeRangeFilter.between(from, week.end),
-                    dataOriginFilter = origins,
+                    dataOriginFilter = setOf(DataOrigin(writer(metric))),
                     pageSize = HistoryAudit.PAGE_SIZE, pageToken = token
                 ))
                 val evidence = mutableListOf<Evidence>()
@@ -92,7 +93,7 @@ class HistoryClient {
                     currentCoroutineContext().ensureActive()
                     val meta = record.metadata
                     if (window != null) {
-                        if (meta.dataOrigin.packageName != ZEPP) continue
+                        if (meta.dataOrigin.packageName != writer(metric)) continue
                         val interval = when (record) {
                             is ExerciseSessionRecord -> ActivityInterval(record.startTime, record.endTime, type = record.exerciseType)
                             is ActiveCaloriesBurnedRecord -> ActivityInterval(record.startTime, record.endTime, record.energy.inKilocalories)
@@ -100,7 +101,8 @@ class HistoryClient {
                             else -> error("Unexpected activity type")
                         }
                         window.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, interval)
-                        activityEvidence(week, meta.dataOrigin.packageName, interval.start)?.let(evidence::add)
+                        if (week.contains(interval.start)) evidence.add(Evidence(week.day(interval.start),
+                            if (writer(metric) == ZEPP) Writer.ZEPP else Writer.OTHER_OR_UNKNOWN))
                         continue
                     }
                     if (meta.dataOrigin.packageName != ZEPP) continue

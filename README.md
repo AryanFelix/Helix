@@ -20,7 +20,7 @@ The dashboard separates latest HRV from the [Helix main-session median](docs/sle
 
 During **Refresh history**, choose which Health Connect reads to allow. From noon, tap a movement row on Home or use **Trends → Workouts → Show details** at any time. Sessions appear once on the start date with elapsed time including pauses. Active energy and distance are separate daily totals. A dash can indicate a gap or overlapping records that prevent a reliable total. Tap a date to inspect. See [activity definitions](docs/activity.md) and [privacy and permissions](docs/history.md).
 
-The private cache includes workout type and start/end times. The technical report excludes these details and all activity amounts. A phone refresh demonstrated Zepp distance access. Empty exercise and active energy reads trigger a bounded [anonymous writer check](docs/activity.md) for diagnostics only. Permanent signing is intentionally deferred. The temporary validation channel below is separate from protected releases.
+The private cache includes workout type and start/end times. The technical report excludes these details and all activity amounts. A phone refresh demonstrated Zepp distance access. Zepp remains the default. To use another app for active energy only, choose **Refresh history → Trends → Choose source → select a writer → Home → Refresh history**. Selecting a writer clears the prior energy series. Helix never blends writers or guesses the wearable. App labels stay on this phone. See [source handling](docs/activity.md) and [synthetic previews](design/energy.png). Permanent signing is intentionally deferred. The temporary validation channel below is separate from protected releases.
 
 ## Temporary Samsung test · 2.4
 

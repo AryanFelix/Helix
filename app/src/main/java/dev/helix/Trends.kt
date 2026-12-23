@@ -17,15 +17,15 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
+fun Trends(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (Tile) -> Unit) {
     val options = data.selectableMetrics()
-    Text("Seven days · Zepp", color = muted)
+    Text("Seven days · Zepp except where labelled", color = muted)
     Column {
         for (tile in options) {
             val series = data.getValue(tile).first ?: continue
             val last = series.weekDays().last { it.reading != null }
             val prefix = if (data[tile]?.second == "COMPLETE") "" else "Earlier data · "
-            SignalRow(tile, titles.getValue(tile), prefix + last.date.format(dayFormat) +
+            SignalRow(tile, titles.getValue(tile), (if (tile == Tile.ACTIVE_CALORIES) "$energyLabel · " else "") + prefix + last.date.format(dayFormat) +
                 if (tile in dailyTiles && last.date == series.first.plusDays(6)) " · partial" else "", last.reading, series, open)
         }
     }
@@ -41,7 +41,7 @@ fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
                 Text(titles.getValue(metric), style = MaterialTheme.typography.titleSmall)
                 Text(data.availability(metric).explanation)
                 if (metric in activityTiles && data.availability(metric).cause == Availability.NO_RECORDS)
-                    Text("Zepp may not have shared this data. An empty result does not measure activity.")
+                    Text("The writer may not have shared this data. An empty result does not measure activity.")
                 if (metric == Tile.SKIN) Text("Helix reads changes from a baseline. Zepp may not share these with Health Connect.")
             }
         }
@@ -49,7 +49,8 @@ fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
 }
 
 @Composable
-fun MetricDetail(data: Snapshots, now: Instant, tile: Tile) {
+fun MetricDetail(data: Snapshots, now: Instant, tile: Tile, energyLabel: String = "Zepp") {
+    if (tile == Tile.ACTIVE_CALORIES) Text("Active energy · $energyLabel", color = flame)
     var explain by rememberSaveable { mutableStateOf(false) }
     val series = data[tile]?.first
     val state = data[tile]?.second
@@ -160,5 +161,41 @@ private fun WorkoutList(series: Series) {
     Row {
         if (page > 0) TextButton({ page-- }) { Text("Newer") }
         if (start + 6 < sessions.size) TextButton({ page++ }) { Text("Older") }
+    }
+}
+
+@Composable
+fun EnergyPicker(options: List<EnergyChoice>, selected: EnergyChoice, complete: Boolean,
+                 busy: Boolean, data: Snapshots, select: (EnergyChoice) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(options.size > 1 && data.availability(Tile.ACTIVE_CALORIES).display == Availability.NO_RECORDS) }
+    Panel {
+        Text("Active energy source", style = MaterialTheme.typography.titleMedium)
+        Text(selected.label, color = flame, style = MaterialTheme.typography.headlineSmall)
+        val status = data.availability(Tile.ACTIVE_CALORIES)
+        if (status.display != Availability.AVAILABLE) Text(status.explanation)
+        TextButton({ expanded = !expanded }) {
+            Text(if (expanded) "Close sources" else "Choose source")
+        }
+        if (expanded) {
+            Text("One writer at a time. An app name does not identify a wearable. Switching clears only cached active energy. Refresh on Home after choosing.")
+            if (!complete) Text("Source list incomplete · refresh history to check again.", color = muted)
+            for (choice in options) {
+                val active = choice.origin == selected.origin
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .selectable(active, enabled = !busy, role = Role.RadioButton) {
+                        select(choice)
+                        expanded = false
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(active, onClick = null, enabled = !busy)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(choice.label)
+                        Text(listOfNotNull(if (choice.origin == ZEPP) "Default" else null,
+                            choice.count?.let { "$it records seen" }, if (active) "Selected" else null)
+                            .joinToString(" · "), color = muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
     }
 }

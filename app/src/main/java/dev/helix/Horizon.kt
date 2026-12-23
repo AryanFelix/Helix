@@ -155,7 +155,7 @@ fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series
 }
 
 @Composable
-fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
+fun HorizonHome(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (Tile) -> Unit) {
     val zone = ZoneId.systemDefault()
     val model = data.horizon(now, zone)
     val sleep = model.focus == Focus.SLEEP
@@ -189,6 +189,7 @@ fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
             Text(when {
                 sleep && model.asleep != null -> "Recorded asleep  ·  ${spans.display(Tile.MAIN_SPAN_V2)} span"
                 sleep -> "Session span  ·  time asleep unavailable"
+                hero == Tile.ACTIVE_CALORIES -> "Active energy so far · $energyLabel · imported ${stamp?.let { age(it, now) }}"
                 hero == Tile.STEPS -> "Steps so far  ·  imported ${stamp?.let { age(it, now) }}"
                 else -> "${titles[hero]} so far · imported ${stamp?.let { age(it, now) }}"
             })
@@ -207,7 +208,7 @@ fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
                 if (tile == lead) continue
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open(tile) },
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(titles.getValue(tile), Modifier.weight(1f), color = muted)
+                    Text(if (tile == Tile.ACTIVE_CALORIES) "Active energy\n$energyLabel" else titles.getValue(tile), Modifier.weight(1f), color = muted)
                     Spacer(Modifier.width(12.dp))
                     Text(point.display(tile), Modifier.weight(1.3f), color = tile.tone(),
                         fontFamily = numerals, fontSize = 21.sp)

@@ -1,5 +1,9 @@
 # Helix · Horizon
 
+## Energy sources
+
+[Synthetic selector, movement and active energy detail](energy.png) use production Compose components and invented labels at API 35. Run the harness below with EnergyRender replacing ConceptRender. Combine /tmp/energy0.png through /tmp/energy2.png horizontally.
+
 ## Synthetic activity screens
 
 [Morning, afternoon, evening and workout detail](activity-0.png) · [Empty, retained, denied and 150% text](activity-4.png)

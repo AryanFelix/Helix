@@ -20,7 +20,7 @@ Zepp → Health Connect → Helix is the working history route confirmed by earl
 
 Foreground reads require per-type grants. Health Connect ordinarily limits other-app history to 30 days before the initial grant. Provider retention and source deletions are separate. Helix requests seven calendar dates, with extra lookback for clipping sleep and detecting activity boundary conflicts. It uses a bounded full refresh to reconcile updates and deletions. See [window and provenance](history.md) and [calculations](sleep.md).
 
-SQLite v3 keeps the seven-day projection and status tables. Upgrades from v2 add a private workout table keyed by local display order. v1 also runs the existing legacy sleep migration. Completed session reads replace the list and counts atomically. Energy and distance reconcile independently. Only completed reads replace snapshots. Clearing the dashboard removes workout times and types too. Reports and Health Connect stay intact. See [activity definitions](activity.md).
+SQLite v4 adds one private energy choice with Zepp as the implicit default for existing databases. Changing the writer atomically evicts only the previous energy snapshot and status. A mismatched refresh cannot commit. Clearing the dashboard restores Zepp. The database keeps the seven-day projection and status tables. Upgrades from v2 add a private workout table keyed by local display order. v1 also runs the existing legacy sleep migration. Completed session reads replace the list and counts atomically. Energy and distance reconcile independently. Only completed reads replace snapshots. Clearing the dashboard removes workout times and types too. Reports and Health Connect stay intact. See [activity definitions](activity.md).
 
 ## Delivery and roadmap
 

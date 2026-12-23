@@ -42,7 +42,7 @@ class Coverage {
     fun activityStatus(): String = when {
         access == Access.DENIED || access == Access.REVOKED -> "Allow reads in Health Connect and refresh"
         outcome == Outcome.UNSUPPORTED -> "Unavailable in Health Connect"
-        outcome == Outcome.COMPLETE && count == 0 -> "No Zepp records starting in this window"
+        outcome == Outcome.COMPLETE && count == 0 -> "No records starting in this window"
         outcome == Outcome.COMPLETE -> "$count records across ${days.size} dates"
         outcome == Outcome.LIMIT -> "Page limit reached · partial counts only"
         outcome == Outcome.NOT_RUN -> "Not checked · check Health Connect availability"
@@ -126,9 +126,9 @@ class HistoryAudit {
     }
 
     fun render() = buildString {
-        appendLine("Helix history import · Zepp filter · seven days · provider=$provider")
+        appendLine("Helix history import · selected writer per type · seven days · provider=$provider")
         appendLine("Counts are observations only. Incomplete queries cannot establish absence.")
-        appendLine("Activity counts are Zepp records by start date. No amounts or session details in this report.")
+        appendLine("Activity counts are filtered records by start date. No amounts or session details in this report.")
         appendLine("Writer or phone metadata does not identify the wearable. STAGES counts stage entries.")
         rows.forEach { (metric, row) -> appendLine("${metric.name} ${row.summary()}") }
     }
