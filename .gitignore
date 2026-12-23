@@ -12,3 +12,7 @@ local.properties
 *.csv
 .env*
 private/
+
+*.p12
+*.pfx
+*.pem
