@@ -1,6 +1,10 @@
 # Galaxy S25 Plus · Private phone test
 
-**Install → Start → select strap → switch apps or lock phone → return → Stop → Share report (.txt)**
+**Open Helix → Refresh if needed → View summaries and trends**
+
+Try switching tabs and rotating with live collection running. Check both themes, larger text, a missing date in Trends and today’s step label after midnight. Inspect values privately.
+
+**Install → Home → Start → select strap → switch apps or lock phone → return → Stop → Diagnostics → Share report (.txt)**
 
 1. Confirm the actual OS under Settings → About phone → Software information. Android 17 is user-reported. If using ADB on a trusted computer, optionally confirm API level using `adb shell getprop ro.build.version.sdk`. Note firmware locally in Zepp. Do not share serials or screenshots.
 2. Sign in to GitHub. Open [Android diagnostics](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush) and select a green **push** run on `phase-0/data-access` matching the reviewed commit. Under **Artifacts** download `helix-<commit>-apk-sha256-<digest>` within seven days.
@@ -13,7 +17,7 @@
 3. Enable **Heart Rate Push** (or **Heart Rate Broadcast**) in Zepp under Device → Helio Strap → Health Monitoring. Keep the existing pairing.
 4. Open Helix, tap **Start**, allow Nearby devices if prompted and select your strap.
 5. Allow notifications for convenient controls, or stop inside Helix if denied. Wait for Connected before locking the phone. Use another app or lock the screen for a few minutes. Return to Helix and tap **Stop**, or tap **Stop and save** in the notification. Wait for the saved message.
-6. Tap **Share report (.txt)** and choose the app/chat where you want to send it. There is no checklist to type, folder to select or separate export step. Reopening Helix retains access to the latest saved report.
+6. Open Diagnostics and tap **Share report (.txt)** and choose the app/chat where you want to send it. There is no checklist to type, folder to select or separate export step. Reopening Helix retains access to the latest saved report.
 
 The report excludes heart-rate and RR values, battery percentages, device names and identifiers, wall-clock times, raw packets and free-text logs. Its fixed fields include app/Android API versions, relative duration, scan/connection/subscription outcomes, received/malformed counts, RR/battery availability, gap episodes and retries. Up to ten reports remain in private, backup-excluded storage. Sharing grants temporary access to that file; copies sent to other apps follow those apps' retention rules.
 
@@ -31,8 +35,8 @@ Samsung sleeping-app policies, radio loss and Android process termination can in
 
 ## Phase 1C · Dashboard
 
-Sync Zepp normally. **Refresh history → approve reads if asked → view dashboard → Share history report (.txt)**. Leave Helix visible. Check the dates, step source, latest sleep and the age of measurements privately. Refresh twice with unchanged upstream data and check for inflation. Cancel another refresh and verify previous values are labelled. Reopen Helix and confirm the cache survives. Test during live BLE collection and confirm it stays connected. Share only the technical import report privately if needed.
+Sync Zepp normally. **Refresh history → approve reads if asked → view dashboard → Diagnostics → Share history report (.txt)**. Leave Helix visible. Check the dates, step source, latest sleep and the age of measurements privately. Refresh twice with unchanged upstream data and check for inflation. Cancel another refresh and verify previous values are labelled. Reopen Helix and confirm the cache survives. Test during live BLE collection and confirm it stays connected. Share only the technical import report privately if needed.
 
-Use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. A debug signing conflict may require uninstalling Helix, which also removes its cache. Leave Zepp paired.
+In Diagnostics use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. A debug signing conflict may require uninstalling Helix, which also removes its cache. Leave Zepp paired.
 
 Refresh twice with Helix still open to exercise the comparison. No manual transcription is needed. Check that the selected session, stage coverage, window and observation count make sense privately. A changed upstream record or clipped window can make repeat comparison unavailable. Share the technical file only. Uninstalling a conflicting debug build deletes the old database, so a fresh install cannot validate migration.

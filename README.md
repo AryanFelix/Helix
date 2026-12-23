@@ -1,8 +1,12 @@
-# Helix · Phase 1C
+# Helix · Phase 2A
 
-**Sync Zepp → Refresh history → View dashboard → Share history report (.txt)**
+**Open Helix → Refresh if needed → View summaries and trends**
 
-Approve Android reads if asked. Leave Helix visible during refresh. The seven local dates include today so far. Cards show the latest available reading, its age, the last successful import and daily trends. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
+- **Home** shows the latest main sleep, recorded time asleep, same-session HRV median, provider resting heart rate and today's Zepp steps. Scroll down for optional live heart rate. Sync Zepp before **Refresh history**, approve reads if asked and keep Helix visible while refreshing.
+- **Trends** lets you select a metric and tap a day in its seven-day window. Each dot represents one available summary. A dash means unavailable. Read **How is this calculated?** for the definition. A previous snapshot retains its original dates and import age.
+- **Diagnostics** has permission guidance, refresh outcomes, separate history and Bluetooth report buttons, and the cache deletion control.
+
+Today’s step total covers only the current local date through the last successful step refresh. Refresh after a time zone change. Sleep dates follow the session end in the import zone. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
 
 Helix stores daily health summaries, selected sleep windows, stage durations and session HRV medians in a private, backup-excluded SQLite cache. **Clear local dashboard data** removes that cache without changing Health Connect or Zepp. Technical reports stay separate. A failed metric retains its previous snapshot. An empty successful refresh removes old entries.
 
@@ -31,7 +35,7 @@ Gradle 8.11.1 (checksum pinned), Android Gradle plugin 8.9.2 and Kotlin/Compose 
 
 ## Test and share the result
 
-Enable Heart Rate Push in Zepp, open Helix, tap Start and select your strap. Once connected, switch apps or lock the phone. Return to Helix and tap **Stop**, or use **Stop and save** in the notification. A plain-text diagnostic report saves automatically. Tap **Share report (.txt)** and choose the app or chat where you want to send it. No typed checklist, storage permission, folder picker or manual export is needed. Failed attempts also save a report. An interrupted process can leave a clearly marked partial report from its last checkpoint. The latest report remains available after reopening Helix.
+Enable Heart Rate Push in Zepp, open Helix, tap Start and select your strap. Once connected, switch apps or lock the phone. Return to Helix and tap **Stop**, or use **Stop and save** in the notification. A plain-text diagnostic report saves automatically. Open **Diagnostics** and tap **Share report (.txt)** and choose the app or chat where you want to send it. No typed checklist, storage permission, folder picker or manual export is needed. Failed attempts also save a report. An interrupted process can leave a clearly marked partial report from its last checkpoint. The latest report remains available after reopening Helix.
 
 Reports contain app/Android API versions, relative elapsed times, technical outcome codes, counts, gaps/retries and whether RR/battery data was available. They exclude health readings, RR values, battery percentages, device names and identifiers, wall-clock times, packets and free-text logs. The reports cannot automatically establish Zepp coexistence or the selected device's identity.
 

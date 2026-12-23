@@ -1,6 +1,6 @@
-# Handover · Phase 1C
+# Handover · Phase 2A
 
-PHASE_1C_AWAITING_DEVICE_VALIDATION
+See the latest entry below for current verification and phone checks.
 
 2026-12-22 UTC. Initial checkout and remote had no commits or AGENTS.md. Empty baseline on main for review. All implementation belongs on phase-0/data-access.
 
@@ -61,3 +61,13 @@ Confirmed by user report for 1B. All nine Zepp-filtered checks completed, includ
 Use [the phone flow](device.md) and [definitions v2](sleep.md). Retest a repeated refresh and the two independent report buttons. No Phase 1C phone validation yet.
 
 Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. All 43 tests passed, none skipped. Lint reported zero errors and one OldTargetApi warning for the retained target SDK 35. APK signature and merged backup rules verified.
+
+## Phase 2A · Everyday interface
+
+**Confirmed by user report on the preceding build.** History queries completed. Cache readback, repeated derived sleep/HRV summaries and stage checks returned MATCH. No duplicate source IDs appeared, so deduplication was NOT_ASSESSED. Earlier testing demonstrated background Bluetooth collection. These internal checks cannot establish clinical accuracy or agreement with Zepp.
+
+Home selects steps only for the current calendar date with matching time zone rules. It withholds a previous session median when either dependency is incomplete. Trends retains dated prior snapshots, including gaps. Diagnostics contains technical outcomes and sharing. Metric definitions, storage, BLE ownership and pairing are unchanged.
+
+**Confirmed by simulation.** Reviewed all three screens with synthetic data in light and dark Robolectric API 35 renders. No personal files or screenshots were added. Next, use the [phone runbook](device.md) to check large text, rollover and a partial refresh, then navigate, rotate and share during collection. Phase 2A has no physical validation yet.
+
+Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. All 46 tests passed with zero skips. Lint found zero errors and one OldTargetApi warning for target 35. The APK signature verified. The merged manifest disables backups and has no Internet or health write permission.
