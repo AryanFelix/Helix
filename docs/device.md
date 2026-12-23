@@ -7,11 +7,11 @@ Try switching tabs and rotating with live collection running. Horizon uses a cha
 **Install → Home → Start → select strap → switch apps or lock phone → return → Stop → Diagnostics → Share report (.txt)**
 
 1. Confirm the actual OS under Settings → About phone → Software information. Android 17 is user-reported. If using ADB on a trusted computer, optionally confirm API level using `adb shell getprop ro.build.version.sdk`. Note firmware locally in Zepp. Do not share serials or screenshots.
-2. After [owner setup](signing.md), sign in to GitHub and open the [branch push runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
+2. After [owner setup](signing.md), sign in to GitHub and open the [main runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
 
-   - Extract the ZIP with My Files. Expect only `helix.apk` and `helix.apk.sha256`. Compare all 64 SHA-256 digits using a trusted offline tool or run `sha256sum -c helix.apk.sha256` on Linux. Stop on mismatch.
+   - Extract the ZIP with My Files. Expect only `helix.apk` and `helix.apk.sha256`. Compare all 64 SHA-256 digits using a trusted offline tool or run `sha256sum -c helix.apk.sha256` on Linux. Compare the certificate with the owner pin using the signing guide. Stop on mismatch.
    - Open the verified APK, temporarily permit installation from the chosen file app and revoke **Install unknown apps** for that app immediately afterward. Optional ADB alternative on a trusted computer with USB debugging temporarily enabled — `adb install -r helix.apk`.
-   - The first transition from a runner debug key to the protected key can require uninstalling Helix once. This erases local data. Save needed reports privately first. Keep Zepp paired. For later signature conflicts stop and check the certificate before touching local data.
+   - Only users migrating from the old runner key need to reinstall once. This erases local data. Save needed reports privately first. Keep Zepp paired. For later signature conflicts stop and check the certificate before touching local data.
 
 3. Enable **Heart Rate Push** (or **Heart Rate Broadcast**) in Zepp under Device → Helio Strap → Health Monitoring. Keep the existing pairing.
 4. Open Helix, tap **Start**, allow Nearby devices if prompted and select your strap.
@@ -32,10 +32,16 @@ The technical report includes visibility transitions and counts of valid notific
 
 Samsung sleeping-app policies, radio loss and Android process termination can interrupt delivery. Start with default battery settings. No exemption is required. With notification permission denied, Android may show the service only in the active apps manager. Its system Stop control can kill the process without a final save. Use Helix Stop for a complete report.
 
-## Phase 1C · Dashboard
+## Activity evidence and update continuity
+
+**Sync Zepp → Refresh history → choose read permissions → Diagnostics → Share history report (.txt)**. No manual transcription. Keep Helix visible during refresh. The current session shows coverage in Diagnostics. After reopening, the last saved report remains shareable. Check exercise, active calories and distance independently. A denied or capped read cannot establish absence. A complete empty temperature read leaves hardware and export coverage unresolved.
+
+For a protected update, install a higher version with the same verified certificate over the first protected build. Open Helix before refreshing and verify the local dashboard and prior reports remain accessible. Record only success or failure privately. Never post readings, reports or screenshots. A runner-to-owner reinstall cannot demonstrate preservation.
+
+## Dashboard regression
 
 Sync Zepp normally. **Refresh history → approve reads if asked → view dashboard → Diagnostics → Share history report (.txt)**. Leave Helix visible. Check the dates, step source, latest sleep and the age of measurements privately. Refresh twice with unchanged upstream data and check for inflation. Cancel another refresh and verify previous values are labelled. Reopen Helix and confirm the cache survives. Test during live BLE collection and confirm it stays connected. Share only the technical import report privately if needed.
 
 In Diagnostics use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. Leave Zepp paired.
 
-Refresh twice with Helix still open to exercise the comparison. No manual transcription is needed. Check that the selected session, stage coverage, window and observation count make sense privately. A changed upstream record or clipped window can make repeat comparison unavailable. Share the technical file only. Uninstalling a conflicting debug build deletes the old database, so a fresh install cannot validate migration.
+Refresh twice with Helix still open to exercise the comparison. No manual transcription is needed. Check that the selected session, stage coverage, window and observation count make sense privately. A changed upstream record or clipped window can make repeat comparison unavailable. Share the technical file only.

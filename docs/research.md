@@ -1,6 +1,22 @@
-# Phase 0 evidence · 2026-12-22 UTC
+# Capability matrix and evidence
 
-**Confirmed** here means documentation or source inspection as specified below. No Helix hardware tests. Third-party observations describe their setups only. Dates are the cloud machine's access date. Links pin inspected code. No wearable implementation or assets were copied or adapted.
+## Current paths · 2026-12-23 UTC
+
+| Capability | Implemented route | Device evidence |
+|---|---|---|
+| Live pulse, battery | User-started standard Bluetooth collection | Confirmed by earlier phone report including background receipts. RR absent in observed samples. |
+| Sleep and stages, HR, resting HR, HRV, SpO₂, respiration, steps | Zepp-filtered Health Connect history | Confirmed by earlier user reports. Counts establish coverage only. Mixed step writers prompted filtering. |
+| Skin temperature change | Optional Health Connect delta read | Confirmed complete empty query. Sensor and export coverage unresolved. |
+| Exercise sessions | READ_EXERCISE · record and date counts only | Awaiting phone evidence |
+| Active calories | READ_ACTIVE_CALORIES_BURNED · coverage only, excludes basal energy | Awaiting phone evidence |
+| Distance | READ_DISTANCE · independent coverage only | Awaiting phone evidence |
+| Exertion, readiness, proprietary summaries and device controls | No implemented external access | Zepp screens alone cannot establish an API |
+
+[SDK evidence and permission scope](history.md) · [Device roadmap](zepp.md). All history is read on demand. Zepp identifies the writer only.
+
+## Historical feasibility research · 2026-12-22 UTC
+
+**Confirmed** here means documentation or source inspection as specified below. There were no Helix hardware tests at this earlier research stage. Third-party observations describe their setups only. Dates are the cloud machine's access date. Links pin inspected code. No wearable implementation or assets were copied or adapted.
 
 ## Sources
 
@@ -12,7 +28,7 @@
 - **Android** [SDK 35 r2](https://dl.google.com/android/repository/platform-35_r02.zip) android-stubs-src.jar API documentation for BluetoothLeScanner, BluetoothGatt, BluetoothGattCallback (scan/connect, neverForLocation filtering caveat, API 33 byte arrays). [Health Connect client 1.1.0 docs](https://dl.google.com/dl/android/maven2/androidx/health/connect/connect-client/1.1.0/connect-client-1.1.0-sources.jar) HealthPermission and HealthConnectClient (history permission and token expiry). Versioned archives, no Git SHA. Official Apache 2.0 examples [BluetoothLeGatt](https://github.com/android/connectivity-samples/tree/ba641234cd947f799dcd7a7797fad1dc0df253f1/BluetoothLeGatt) (deprecated, discovery only as reference) and [HealthConnectManager](https://github.com/android/health-samples/tree/3203527180aea09022b274eee1cb0a6e3fffc3f2/health-connect) illustrate notification setup and record reads.
 - **Confirmed** by network checks on the same date: proxy 403 blocked [Amazfit support](https://support.amazfit.com/en/), [Amazfit list](https://gadgetbridge.org/gadgets/wearables/amazfit/), [Zepp OS](https://gadgetbridge.org/basics/topics/zeppos/), [export guide](https://gadgetbridge.org/basics/integrations/health-connect/), [upstream](https://codeberg.org/Freeyourgadget/Gadgetbridge), [BLE guide](https://developer.android.com/develop/connectivity/bluetooth/ble/find-ble-devices) and [HC guide](https://developer.android.com/health-and-fitness/health-connect/read-data). Recheck these, especially official Heart Rate Push naming, before claiming vendor confirmation.
 
-## Capability matrix
+## Historical third-party matrix
 
 **Confirmed** by source inspection only for the evidence and G exporter columns. “None found” scopes the search to these sources. **Likely, not verified** for transfer to this particular strap where an implementation exists. The final column describes verification. H carries the firmware above, O/B have no firmware attributed here. L = live, Hx = historical. Standard = Push enabled, no private key reported. Private = authenticated companion required, excluded from Helix. G → Health Connect (HC) additionally requires permissions and actual samples. Unspecified cadence was not established.
 

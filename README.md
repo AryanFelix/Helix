@@ -1,14 +1,14 @@
-# Helix · Android companion
+# Helix · Android companion 2.3
 
 [Horizon through the day](design/horizon.png) · [Metric and device roadmap](docs/zepp.md) · [Protected signing setup](docs/signing.md)
 
-The current interface keeps usable metrics in Trends. Open **Why are some metrics missing?** for empty results, permission issues and refresh failures. Older data stays dated.
+Horizon shows available metrics in Trends. Open **Why are some metrics missing?** for empty results, permission issues and refresh failures. Older data stays dated.
 
 **Open Helix → Refresh if needed → View summaries and trends**
 
 - **Home** follows local time. Before noon, Horizon leads with the latest dated main sleep. From noon it leads with today’s Zepp steps so far. From 18:00 the recap adds yesterday’s recorded steps if both dates are available in the same import. The comparison is a partial day against a prior day. It does not estimate exertion. Tap the headline or any metric row to open the seven-day detail. Scroll down for optional live heart rate. Sync Zepp before **Refresh history**, approve reads if asked and keep Helix visible while refreshing.
 - **Trends** lets you select a metric and tap a day in its seven-day window. The overview uses bars for totals and durations and lines for readings. Each detail dot represents one available summary. A dash means unavailable. Read **How is this calculated?** for the definition. A previous snapshot retains its original dates and import age.
-- **Diagnostics** has permission guidance, refresh outcomes, separate history and Bluetooth report buttons, and the cache deletion control.
+- **Diagnostics** shows exercise, active calorie and distance coverage after refresh, permission guidance, refresh outcomes, separate history and Bluetooth report buttons, and the cache deletion control.
 
 Today’s step total covers only the current local date through the last successful step refresh. Refresh after a time zone change. Sleep dates follow the session end in the import zone. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
 
@@ -16,13 +16,17 @@ Helix stores daily health summaries, selected sleep windows, stage durations and
 
 The dashboard separates latest HRV from the [Helix main-session median](docs/sleep.md). Session span and recorded sleep are different. Missing staging or observations can leave a summary unavailable. Automatic checks compare projections with cache readback and repeated inputs when available. Share only the technical report privately.
 
+## Activity availability
+
+During **Refresh history**, Android asks for read access to exercise, active calories and distance alongside the existing history permissions. Choose individually. Diagnostics and the automatic history report distinguish complete, empty, denied, unsupported, capped and failed reads. These three checks count Zepp-written records and dates only. No workout details, routes, activity amounts or scores enter the dashboard. See [privacy and permissions](docs/history.md).
+
 ## Install on Samsung without building
 
-After [owner setup](docs/signing.md), sign in to GitHub and open the [branch push runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Aphase-0%2Fdata-access+event%3Apush). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
+After [owner setup](docs/signing.md), sign in to GitHub and open [main runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
 
-   - Extract the ZIP with My Files. Expect only `helix.apk` and `helix.apk.sha256`. Compare all 64 SHA-256 digits using a trusted offline tool or run `sha256sum -c helix.apk.sha256` on Linux. Stop on mismatch.
+   - Extract the ZIP with My Files. Expect only `helix.apk` and `helix.apk.sha256`. Compare all 64 SHA-256 digits using a trusted offline tool or run `sha256sum -c helix.apk.sha256` on Linux. Stop on mismatch. Confirm the signing certificate against the owner pin as described in the signing guide.
    - Open the verified APK, temporarily permit installation from the chosen file app and revoke **Install unknown apps** for that app immediately afterward. Optional ADB alternative on a trusted computer with USB debugging temporarily enabled — `adb install -r helix.apk`.
-   - The first transition from a runner debug key to the protected key can require uninstalling Helix once. This erases local data. Save needed reports privately first. Keep Zepp paired. For later signature conflicts stop and check the certificate before touching local data.
+   - If an old runner-signed build is installed, the first protected release requires a one-time reinstall. This erases local data. Save needed reports privately first. Keep Zepp paired. For later signature conflicts stop and check the certificate before touching local data.
 
 ## Build locally
 

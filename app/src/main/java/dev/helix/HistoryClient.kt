@@ -23,14 +23,21 @@ private val types: Map<Metric, KClass<out Record>> = mapOf(
     Metric.STEPS to StepsRecord::class,
     Metric.SPO2 to OxygenSaturationRecord::class,
     Metric.RESPIRATION to RespiratoryRateRecord::class,
-    Metric.SKIN to SkinTemperatureRecord::class
+    Metric.SKIN to SkinTemperatureRecord::class,
+    Metric.EXERCISE to ExerciseSessionRecord::class,
+    Metric.ACTIVE_CALORIES to ActiveCaloriesBurnedRecord::class,
+    Metric.DISTANCE to DistanceRecord::class
 )
+
+// Only an in-window start and the exact writer can contribute to activity coverage.
+internal fun activityEvidence(week: Week, origin: String, start: Instant): Evidence? =
+    if (origin == ZEPP && week.contains(start)) Evidence(week.day(start), Writer.ZEPP) else null
 
 class HistoryClient {
     var sleepInputs: SleepInputs? = null
     val audit = HistoryAudit()
     private lateinit var client: HealthConnectClient
-    private val permissions = types.mapValues { HealthPermission.getReadPermission(it.value) }
+    internal val permissions = types.mapValues { HealthPermission.getReadPermission(it.value) }
 
     fun prepare(context: Context): Set<String> {
         audit.provider = when (HealthConnectClient.getSdkStatus(context)) {
@@ -76,6 +83,16 @@ class HistoryClient {
                 for (record in page.records) {
                     currentCoroutineContext().ensureActive()
                     val meta = record.metadata
+                    if (metric.auditLabel != null) {
+                        val start = when (record) {
+                            is ExerciseSessionRecord -> record.startTime
+                            is ActiveCaloriesBurnedRecord -> record.startTime
+                            is DistanceRecord -> record.startTime
+                            else -> error("Unexpected activity type")
+                        }
+                        activityEvidence(week, meta.dataOrigin.packageName, start)?.let(evidence::add)
+                        continue
+                    }
                     if (meta.dataOrigin.packageName != ZEPP) continue
                     val points = when (record) {
                         is HeartRateRecord -> record.samples.filter { week.contains(it.time) }
@@ -109,7 +126,7 @@ class HistoryClient {
                     if (last != null) evidence.add(Evidence(week.day(last.at), Writer.ZEPP))
                     candidates.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, points)
                 }
-                if (page.pageToken == null) {
+                if (page.pageToken == null && metric.auditLabel == null) {
                     completed[metric] = if (metric == Metric.STEPS) stepSeries(week) { request ->
                         val result = client.aggregate(request)
                         check(result.dataOrigins.all { it.packageName == ZEPP })

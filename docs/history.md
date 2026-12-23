@@ -1,4 +1,4 @@
-# Phase 1C · Dashboard semantics
+# History, privacy and dashboard semantics
 
 **Confirmed by source inspection, 2026-12-22 UTC.** The [official AndroidX 1.1.0 source and API documentation](https://dl.google.com/dl/android/maven2/androidx/health/connect/connect-client/1.1.0/connect-client-1.1.0-sources.jar) describe ReadRecordsRequest pagination, AggregateRequest origin filters, nullable aggregation metrics and HealthConnectClient changes tokens including expiry. The [sync](https://developer.android.com/health-and-fitness/health-connect/sync-data) and [aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data) guides returned HTTP 403 here. Online guidance needs rechecking.
 
@@ -10,12 +10,12 @@ Filter to the exact Zepp writer and recheck origins. This identifies a writer, n
 
 Read pages of 1,000 until no token remains. Limit to 50 pages per type and two minutes overall. Stop on a repeated token. A recognized rate limit halts further reads. Other provider errors may mask quotas. Wait before manual retry. Only completed types replace their entire projection in one SQLite transaction. Record ID within type and writer selects the latest modified copy in memory. Complete re-reads reconcile changes and deletions without a persistent changes token. Concurrent upstream edits during paging may require another refresh. Empty completed types clear prior data. Failed or denied types retain their older dated snapshot until replaced or cleared. Process death before commit leaves prior state. Restart from page one. Technical report counts describe returned observations, never physiological totals.
 
-## Cards
+## Horizon and Trends
 
 - Recorded HR, resting HR, HRV (RMSSD in ms), oxygen saturation, respiratory rate and skin temperature delta show the last available sample per date. HR uses the last in-window sample per record. Skin deltas are relative to a baseline. HRV is not restricted to sleep. No inferred RR or scores.
 - [Main sleep, recorded time asleep and session HRV](sleep.md) use version 2 definitions. The latest provider readings remain independent.
 - Steps use Health Connect COUNT_TOTAL once per local day filtered to Zepp. The provider resolves intervals. Helix never adds raw overlapping records or other writers. The last available date is labelled because an aggregate has no single measurement time. Provider-specific duplicate handling needs phone comparison.
-- The large value is the latest nonmissing day. The seven smaller values show dated daily points rounded for display. Dashes mean missing. Import age refers to cache refresh, independent of measurement age.
+- Home uses dated main sleep before noon, today’s steps until 18:00 and a recap with yesterday’s recorded steps when both dates are present. Trends rows show the latest available dated value. Open a row to inspect individual dates. Dashes mean missing. Import age refers to cache refresh, independent of measurement age.
 
 ## Availability and skin temperature
 
@@ -23,4 +23,20 @@ Confirmed by user report. The Zepp-filtered temperature read completed with perm
 
 Confirmed by [AndroidX source inspection](https://github.com/androidx/androidx/blob/92a57906e313d9d88fa6a6563620aee20071a796/health/connect/connect-client/src/main/java/androidx/health/connect/client/records/SkinTemperatureRecord.kt) on 2026-12-23 UTC, Apache-2.0. SkinTemperatureRecord carries changes from a baseline. Even when the baseline is omitted, deltas are relative to an unspecified baseline. Helix uses only the latest in-window Zepp delta per day. An absolute body temperature, a baseline alone and a relative change have different meanings. No additional permission or conversion is appropriate. No verified Zepp export mapping was found. If Zepp later writes matching deltas they will appear on refresh without pairing changes.
 
-The dashboard distinguishes usable readings, completed queries without usable readings, missing access, unavailable Health Connect features, incomplete imports and retained snapshots. No earlier snapshot is inferred for an unchecked type. Retained data keeps the failure reason. Empty optional series disappear from the picker. Measured zero and a missing day remain distinct. A successful empty window still replaces earlier history, in keeping with bounded source reconciliation.
+The dashboard distinguishes usable readings, completed queries without usable readings, missing access, unavailable Health Connect features, incomplete imports and retained snapshots. No earlier snapshot is inferred for an unchecked type. Retained data keeps the failure reason. Empty optional series disappear from the Trends list. Measured zero and a missing day remain distinct. A successful empty window still replaces earlier history, in keeping with bounded source reconciliation.
+
+## Foreground permissions and activity coverage
+
+Refresh history launches Android's read permission contract from a visible Activity. Helix requests heart rate, resting heart rate, RMSSD, sleep (including stages), steps, SpO₂, respiration, skin temperature where supported, and the three reads below. It checks actual grants before querying. Deny an individual read to skip it. Revocation during paging leaves results incomplete. No location, routes, write, background Health Connect or extended history permission is requested.
+
+| SDK type | Read permission suffix | What Helix uses |
+|---|---|---|
+| ExerciseSessionRecord | READ_EXERCISE | Writer and start date only |
+| ActiveCaloriesBurnedRecord | READ_ACTIVE_CALORIES_BURNED | Same, active energy excludes basal metabolism |
+| DistanceRecord | READ_DISTANCE | Same, a record may cover part of a trip |
+
+The SDK returns records. Helix discards everything except the allowlisted writer category and relative start-day bucket for these checks. The same seven-date, end-exclusive window, pagination and failure limits apply. An interval spanning midnight counts once on its start date. Intervals starting before the window are outside this definition. Counts describe returned records, including possible overlapping or repeated observations. No totals, session joins or device attribution. No exercise details, titles, notes, routes, amounts, exact times, origin strings or identifiers in SQLite or reports for these types.
+
+Diagnostics shows this refresh's activity outcomes in memory. The automatically saved private history report survives relaunch. Each row gives support, permission, completion, outcome, presence, observed count, distinct date count, safe sources and limit flag. Only a complete zero means empty. A capped, interrupted or failed read can show partial evidence. Check permission and completion together. Reports are separate from the dashboard cache. Up to ten technical reports are retained across both report types. Share deliberately with trusted recipients only.
+
+**Confirmed by SDK inspection, 2026-12-23 UTC.** AndroidX [connect-client 1.1.0 source and API documentation](https://dl.google.com/dl/android/maven2/androidx/health/connect/connect-client/1.1.0/connect-client-1.1.0-sources.jar), Apache-2.0, archive SHA-256 `f80f4869872d8480e0e55aa76dd7a8bd6de556cc21d77cb483aae0fa42e00da2`. Reviewed HealthPermission mappings, TimeRangeFilter and the three record classes. Build and mapping tests use the repository's pinned 1.1.0 client. The [Android data types web guide](https://developer.android.com/health-and-fitness/health-connect/data-types) returned HTTP 403. Phone evidence remains pending.

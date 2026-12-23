@@ -30,7 +30,7 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
         busy = true
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { database().use { it.clear() } }.isSuccess }
-            if (ok) { dashboard = emptyMap(); checks.clear(); lastChecks = "" }
+            if (ok) { dashboard = emptyMap(); checks.clear(); lastChecks = ""; activityResults = emptyList() }
             message = if (ok) "Dashboard cleared. Health Connect and technical reports unchanged." else "Could not clear dashboard."
             busy = false
         }
@@ -40,6 +40,8 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
     private var client: HistoryClient? = null
     private var task: Job? = null
     var file by mutableStateOf<File?>(null)
+        private set
+    var activityResults by mutableStateOf(emptyList<String>())
         private set
     var lastChecks by mutableStateOf("")
         private set
@@ -121,7 +123,12 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 }.getOrNull()
             }
             if (updated != null) dashboard = updated
-            else audit.rows.values.filter { it.outcome == Outcome.COMPLETE }.forEach { it.outcome = Outcome.STORAGE_ERROR }
+            else audit.rows.forEach { (metric, row) ->
+                if (metric.auditLabel == null && row.outcome == Outcome.COMPLETE) row.outcome = Outcome.STORAGE_ERROR
+            }
+            activityResults = audit.rows.mapNotNull { (metric, row) ->
+                metric.auditLabel?.let { "$it · ${row.activityStatus()}" }
+            }
             lastChecks = diagnostics.trim()
             val report = audit.render() + diagnostics
             val saved = withContext(Dispatchers.IO) { runCatching { store.save(report) }.getOrNull() }

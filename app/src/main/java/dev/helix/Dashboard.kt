@@ -114,6 +114,10 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
     val incomplete = data.values.map { it.second }.filterNot { it in setOf("COMPLETE", "UNSUPPORTED") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Masthead(last, now, history.busy, refresh)
+        if (!history.busy && history.activityResults.isEmpty()) {
+            Text("Refresh also checks Zepp exercise, active calories and distance coverage. Choose which reads to allow.",
+                color = muted, style = MaterialTheme.typography.bodySmall)
+        }
         if (last == null && !history.busy) {
             Text("Sync Zepp first, then allow Health Connect reads.")
             Button(refresh) { Text("Refresh history") }
@@ -129,7 +133,7 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
                 message.startsWith("Dashboard storage") -> Text(message)
                 message.startsWith("CANCELLED") -> Text("Refresh cancelled.")
                 message.startsWith("Partial") || message.contains("Partial report") ->
-                    Text("Partial refresh · some summaries may be missing or older.")
+                    Text("Partial refresh · see Diagnostics for missing reads and permissions.")
                 message.startsWith("Save failed") -> Text("Report unavailable · see Diagnostics.")
             }
             if (incomplete.isNotEmpty()) Text(
@@ -199,6 +203,12 @@ private fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boo
         if (history.message.isNotEmpty()) Text(history.message)
         if (!history.busy && history.lastChecks.isNotEmpty()) Text(history.lastChecks)
         if (history.file != null) Button(shareHistory, enabled = !history.busy) { Text("Share history report (.txt)") }
+        if (!history.busy && history.activityResults.isNotEmpty()) {
+            Text("Activity coverage · Zepp", style = MaterialTheme.typography.titleMedium)
+            Text("Records by start date. The writing app cannot identify the strap.", color = muted)
+            history.activityResults.forEach { Text(it) }
+            HorizontalDivider()
+        }
         for ((tile, result) in history.dashboard) {
             Text("${titles[tile]} · ${history.dashboard.availability(tile).explanation}")
             if (result.second != "COMPLETE") Text(result.second.replace('_', ' '), style = MaterialTheme.typography.labelSmall)

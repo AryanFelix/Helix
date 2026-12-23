@@ -4,7 +4,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-enum class Metric { HEART_RATE, RESTING_HEART_RATE, HRV, SLEEP, STAGES, STEPS, SPO2, RESPIRATION, SKIN }
+enum class Metric(val auditLabel: String? = null) {
+    HEART_RATE, RESTING_HEART_RATE, HRV, SLEEP, STAGES, STEPS, SPO2, RESPIRATION, SKIN,
+    EXERCISE("Exercise sessions"), ACTIVE_CALORIES("Active calories"), DISTANCE("Distance")
+}
 enum class Writer { ZEPP, GADGETBRIDGE, PHONE_METADATA, OTHER_OR_UNKNOWN }
 enum class Provider { AVAILABLE, UNAVAILABLE, UPDATE_REQUIRED, ERROR }
 enum class Support { YES, NO, UNKNOWN }
@@ -35,6 +38,18 @@ class Coverage {
         writers.add(item.writer)
     }
 
+    fun activityStatus(): String = when {
+        access == Access.DENIED || access == Access.REVOKED -> "Allow reads in Health Connect and refresh"
+        outcome == Outcome.UNSUPPORTED -> "Unavailable in Health Connect"
+        outcome == Outcome.COMPLETE && count == 0 -> "No Zepp records starting in this window"
+        outcome == Outcome.COMPLETE -> "$count records across ${days.size} dates"
+        outcome == Outcome.LIMIT -> "Page limit reached · partial counts only"
+        outcome == Outcome.NOT_RUN -> "Not checked · check Health Connect availability"
+        outcome == Outcome.RATE_LIMIT -> "Rate limited · try later"
+        outcome == Outcome.API_ERROR -> "Read failed · retry on Home"
+        else -> "Incomplete · retry on Home"
+    }
+
     fun summary(): String {
         val complete = outcome == Outcome.COMPLETE
         val presence = if (count > 0) "observed" else if (complete) "empty" else "unknown"
@@ -58,15 +73,19 @@ class HistoryAudit {
     }
 
     suspend fun query(grants: Set<Metric>, read: suspend (Metric, String?) -> AuditPage) {
+        // Permission outcomes are known even if an earlier query exhausts the quota.
+        rows.forEach { (metric, row) ->
+            val permission = if (metric == Metric.STAGES) Metric.SLEEP else metric
+            when (row.support) {
+                Support.NO -> row.outcome = Outcome.UNSUPPORTED
+                Support.UNKNOWN -> row.outcome = Outcome.API_ERROR
+                Support.YES -> row.access = if (permission in grants) Access.GRANTED else Access.DENIED
+            }
+        }
         for ((metric, row) in rows) {
             if (metric == Metric.STAGES) continue
             val group = if (metric == Metric.SLEEP) listOf(row, rows.getValue(Metric.STAGES)) else listOf(row)
-            if (row.support != Support.YES) {
-                row.outcome = if (row.support == Support.NO) Outcome.UNSUPPORTED else Outcome.API_ERROR
-                continue
-            }
-            group.forEach { it.access = if (metric in grants) Access.GRANTED else Access.DENIED }
-            if (metric !in grants) continue
+            if (row.access != Access.GRANTED) continue
             var token: String? = null
             val outcome = try {
                 var pages = 0
@@ -106,6 +125,7 @@ class HistoryAudit {
     fun render() = buildString {
         appendLine("Helix history import · Zepp filter · seven days · provider=$provider")
         appendLine("Counts are observations only. Incomplete queries cannot establish absence.")
+        appendLine("Activity counts are Zepp records by start date. No activity totals or session matching.")
         appendLine("Writer or phone metadata does not identify the wearable. STAGES counts stage entries.")
         rows.forEach { (metric, row) -> appendLine("${metric.name} ${row.summary()}") }
     }

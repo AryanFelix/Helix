@@ -140,7 +140,7 @@ fun project(source: HistoryClient, states: Map<Metric, String>): Projection {
     val status = mutableMapOf<Tile, String>()
     val values = mutableMapOf<Tile, Series>()
     for ((metric, state) in states) {
-        if (metric == Metric.SLEEP || metric == Metric.STAGES) continue
+        if (metric.auditLabel != null || metric == Metric.SLEEP || metric == Metric.STAGES) continue
         val tile = Tile.valueOf(metric.name)
         status[tile] = state
         if (state == "COMPLETE") source.completed[metric]?.let { values[tile] = it }
