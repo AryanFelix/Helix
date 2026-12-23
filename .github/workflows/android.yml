@@ -1,0 +1,96 @@
+name: Android diagnostics
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Ensure Android SDK 36 is installed
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" || ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then
+            JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+          fi
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Enable emulator acceleration
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase-0/data-access')
+        run: |
+          sudo chown "$USER" /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y libpulse0 libxkbcommon-x11-0
+      - name: Exercise signed upgrade with synthetic local data
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase-0/data-access')
+        timeout-minutes: 12
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-boot-timeout: 300
+          script: bash scripts/check-upgrade.sh
+      - name: Distribution status
+        if: github.ref == 'refs/heads/main' && vars.HELIX_DISTRIBUTE != 'true'
+        run: echo "::notice::Verification only. Distribution disabled until the owner completes docs/signing.md."
+
+  distribute:
+    needs: verify
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'AryanFelix/Helix' && github.ref == 'refs/heads/main' && vars.HELIX_DISTRIBUTE == 'true'
+    runs-on: ubuntu-24.04
+    environment: helix-release
+    concurrency: helix-main-release
+    permissions:
+      contents: read
+      actions: read
+    env:
+      HELIX_CERT_SHA256: ${{ vars.HELIX_CERT_SHA256 }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check current main and refuse superseded runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs?branch=main&per_page=1" --jq '.workflow_runs[0].run_number')
+          test "$latest" = "$GITHUB_RUN_NUMBER"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/android.yml" --jq .id)" = 464248287
+          test "$GITHUB_RUN_NUMBER" -gt 28
+          echo "HELIX_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Build release with increasing version
+        run: |
+          JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
+          ./gradlew --no-daemon :app:assembleRelease -PhelixVersionCode="$HELIX_VERSION_CODE"
+      - name: Sign and verify pinned identity
+        env:
+          HELIX_KEYSTORE_B64: ${{ secrets.HELIX_KEYSTORE_B64 }}
+          HELIX_PASSWORD: ${{ secrets.HELIX_PASSWORD }}
+        run: scripts/sign-release.sh app/build/outputs/apk/release/app-release-unsigned.apk dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: helix-${{ github.sha }}-release
+          path: |
+            dist/helix.apk
+            dist/helix.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: helix-${{ github.sha }}-release
+          path: downloaded
+      - name: Verify published files, certificate, package and version
+        run: scripts/verify-release.sh downloaded
