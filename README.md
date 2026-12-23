@@ -20,9 +20,17 @@ The dashboard separates latest HRV from the [Helix main-session median](docs/sle
 
 During **Refresh history**, choose which Health Connect reads to allow. From noon, tap a movement row on Home or use **Trends → Workouts → Show details** at any time. Sessions appear once on the start date with elapsed time including pauses. Active energy and distance are separate daily totals. A dash can indicate a gap or overlapping records that prevent a reliable total. Tap a date to inspect. See [activity definitions](docs/activity.md) and [privacy and permissions](docs/history.md).
 
-The private cache includes workout type and start/end times. The technical report excludes these details and all activity amounts. Zepp activity export on the phone remains unverified. Permanent signing is intentionally deferred. This development branch publishes no APK.
+The private cache includes workout type and start/end times. The technical report excludes these details and all activity amounts. Zepp activity export on the phone remains unverified. Permanent signing is intentionally deferred. The temporary validation channel below is separate from protected releases.
 
-## Install on Samsung without building
+## Temporary Samsung test · 2.4
+
+Sign in to GitHub and open a successful [feature branch push](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Afeature%2Factivity-history+event%3Apush). Under Artifacts download **PHONE-TEST** within 14 days. Extract in My Files, check the APK against its SHA-256 file, then open `helix-2.4-debug.apk`. Temporarily allow My Files under **Install unknown apps** and revoke that permission afterward. Sync Zepp → Refresh history → Diagnostics → Share history report (.txt) privately.
+
+Fresh runners may use different debug certificates. If installation reports an incompatible signature, save needed reports privately before choosing to uninstall Helix and reinstall. Uninstalling erases the local dashboard and reports. Leave Zepp paired. No update continuity is guaranteed.
+
+**UNSIGNED-INSPECTION** contains an unsigned release variant. Android cannot install it. Both ZIPs include BUILD.txt and NOTICE.txt. See [validation details](docs/signing.md).
+
+## Protected Samsung distribution after provisioning
 
 After [owner setup](docs/signing.md), sign in to GitHub and open [main runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
 

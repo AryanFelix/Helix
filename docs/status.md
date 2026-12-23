@@ -2,6 +2,10 @@
 
 **Implementation and delivery are separate.** The baseline on main is [PR #1](https://github.com/AryanFelix/Helix/pull/1). Its merge event identifies the exact main commit. See the [main verification and distribution jobs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain) for each build. A skipped distribution job produces no release.
 
+## Temporary 2.4 delivery
+
+Verified feature/activity-history pushes can publish [PHONE-TEST and UNSIGNED-INSPECTION](signing.md#temporary-validation) for 14 days. Only PHONE-TEST is installable. Fresh runner certificates may differ. Owner signing remains deferred. See the push run for publication and download verification. No physical validation is implied.
+
 ## Implemented
 
 The [activity projection](activity.md) adds verified daily energy and distance, start-date workout counts and private session browsing. Home surfaces available movement from noon and Trends keeps retained snapshots dated. The SQLite v3 upgrade adds session storage. Live Bluetooth and report sharing stay independent. See [privacy](history.md) and the [synthetic screens](../design/README.md).
@@ -20,4 +24,4 @@ Historical 2.3 verification ran `./gradlew --no-daemon clean :app:assembleDebug 
 
 ## Activity branch verification
 
-Local `./gradlew --offline --no-daemon clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --continue` passed. All 62 tests ran. Lint retained the target 35 warning. Synthetic cases cover v2 to v3 preservation, source and aggregate disagreement, midnight and daylight saving boundaries, duplicates, updates, permission loss, partial refreshes, deletions and real zero versus unavailable. The separate native graphics harness rendered eight synthetic states. No physical activity coverage or owner signing was tested. Next evaluate actual export availability when distribution resumes.
+Local `./gradlew --offline --no-daemon clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --continue` passed. All 62 tests ran. Lint retained the target 35 warning. Synthetic cases cover v2 to v3 preservation, source and aggregate disagreement, midnight and daylight saving boundaries, duplicates, updates, permission loss, partial refreshes, deletions and real zero versus unavailable. The separate native graphics harness rendered eight synthetic states. No physical activity coverage or owner signing was tested. Evaluate actual export availability privately using the temporary validation channel.
