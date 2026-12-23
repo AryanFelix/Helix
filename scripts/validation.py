@@ -70,6 +70,8 @@ def bundle(channel, variant, source, note):
         require((folder / filename).read_text() == value, "Metadata or checksum mismatch")
     require(set(folder.iterdir()) == {apk, *(folder / f for f in files)}, "Unexpected bundle contents")
     print(channel, digest, cert)
+    if sys.argv[1] == "verify" and os.getenv("GITHUB_ACTIONS") == "true":
+        print(f"::notice::{channel} APK SHA-256={digest} certificateSHA256={cert}")
 
 
 require(re.fullmatch("[0-9a-f]{40}", sha), "Invalid source commit")
