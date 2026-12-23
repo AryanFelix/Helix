@@ -1,6 +1,16 @@
 # Helix · Horizon
 
-[Production Compose renders with synthetic data](horizon.png) show morning, midday and evening. Horizon was selected. The alternative proposals below are archived.
+## Energy sources
+
+[Synthetic selector, movement and active energy detail](energy.png) use production Compose components and invented labels at API 35. Run the harness below with EnergyRender replacing ConceptRender. Combine /tmp/energy0.png through /tmp/energy2.png horizontally.
+
+## Synthetic activity screens
+
+[Morning, afternoon, evening and workout detail](activity-0.png) · [Empty, retained, denied and 150% text](activity-4.png)
+
+Robolectric API 35 native graphics at 411 × 890 dp. These exercise MainActivity with synthetic SQLite data and the production workout detail composable in a separate host. No phone evidence. To reproduce locally follow the harness procedure below with ActivityRender in place of ConceptRender. It writes /tmp/activity0.png through /tmp/activity7.png. Group four adjacent images at 411 px per screen. Dates depend on the simulation clock.
+
+[Previous Horizon renders](horizon.png) and the alternatives below are archived.
 
 ## Original native Android direction
 

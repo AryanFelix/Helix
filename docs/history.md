@@ -6,7 +6,7 @@
 
 Freeze the phone zone and end instant once per refresh. Use local midnight six dates ago through that instant, end exclusive. Zone rules handle daylight saving. Group instants in that zone regardless of original travel offsets. Cache dates and the zone together. Today's bucket is partial. Sleep reads allow seven extra dates of lookback for sessions starting before the window. Only intersecting portions contribute. A session starting before that lookback may be missed.
 
-Filter to the exact Zepp writer and recheck origins. This identifies a writer, never a specific wearable. The writer mapping is consistent with [OpenCircuit's Android source reference](https://github.com/perezjuanj/OpenCircuit/tree/bfe9773f56c074bd0df9e71306be56d4ea2de2e6). Live BLE never enters the cache. Zepp sync and Health Connect visibility determine freshness.
+Filter dashboard data to the exact selected writer and recheck origins. Only active energy permits an explicit departure from Zepp. The separate [writer investigation](activity.md) discovers choices. This identifies a writer, never a specific wearable. The writer mapping is consistent with [OpenCircuit's Android source reference](https://github.com/perezjuanj/OpenCircuit/tree/bfe9773f56c074bd0df9e71306be56d4ea2de2e6). Live BLE never enters the cache. Zepp sync and Health Connect visibility determine freshness.
 
 Read pages of 1,000 until no token remains. Limit to 50 pages per type and two minutes overall. Stop on a repeated token. A recognized rate limit halts further reads. Other provider errors may mask quotas. Wait before manual retry. Only completed types replace their entire projection in one SQLite transaction. Record ID within type and writer selects the latest modified copy in memory. Complete re-reads reconcile changes and deletions without a persistent changes token. Concurrent upstream edits during paging may require another refresh. Empty completed types clear prior data. Failed or denied types retain their older dated snapshot until replaced or cleared. Process death before commit leaves prior state. Restart from page one. Technical report counts describe returned observations, never physiological totals.
 
@@ -15,7 +15,7 @@ Read pages of 1,000 until no token remains. Limit to 50 pages per type and two m
 - Recorded HR, resting HR, HRV (RMSSD in ms), oxygen saturation, respiratory rate and skin temperature delta show the last available sample per date. HR uses the last in-window sample per record. Skin deltas are relative to a baseline. HRV is not restricted to sleep. No inferred RR or scores.
 - [Main sleep, recorded time asleep and session HRV](sleep.md) use version 2 definitions. The latest provider readings remain independent.
 - Steps use Health Connect COUNT_TOTAL once per local day filtered to Zepp. The provider resolves intervals. Helix never adds raw overlapping records or other writers. The last available date is labelled because an aggregate has no single measurement time. Provider-specific duplicate handling needs phone comparison.
-- Home uses dated main sleep before noon, today’s steps until 18:00 and a recap with yesterday’s recorded steps when both dates are present. Trends rows show the latest available dated value. Open a row to inspect individual dates. Dashes mean missing. Import age refers to cache refresh, independent of measurement age.
+- Home uses dated main sleep before noon, today’s available movement until 18:00 and a recap with yesterday’s recorded steps when both dates are present. Trends rows show the latest available dated value. Open a row to inspect individual dates. Dashes mean missing. Import age refers to cache refresh, independent of measurement age.
 
 ## Availability and skin temperature
 
@@ -31,11 +31,11 @@ Refresh history launches Android's read permission contract from a visible Activ
 
 | SDK type | Read permission suffix | What Helix uses |
 |---|---|---|
-| ExerciseSessionRecord | READ_EXERCISE | Writer and start date only |
-| ActiveCaloriesBurnedRecord | READ_ACTIVE_CALORIES_BURNED | Same, active energy excludes basal metabolism |
-| DistanceRecord | READ_DISTANCE | Same, a record may cover part of a trip |
+| ExerciseSessionRecord | READ_EXERCISE | Completed sessions by start date, sport and elapsed span |
+| ActiveCaloriesBurnedRecord | READ_ACTIVE_CALORIES_BURNED | Verified daily active energy, excluding basal metabolism |
+| DistanceRecord | READ_DISTANCE | Verified daily distance |
 
-The SDK returns records. Helix discards everything except the allowlisted writer category and relative start-day bucket for these checks. The same seven-date, end-exclusive window, pagination and failure limits apply. An interval spanning midnight counts once on its start date. Intervals starting before the window are outside this definition. Counts describe returned records, including possible overlapping or repeated observations. No totals, session joins or device attribution. No exercise details, titles, notes, routes, amounts, exact times, origin strings or identifiers in SQLite or reports for these types.
+[Activity v1](activity.md) verifies daily totals and counts completed workouts. Workout type and start/end instants are private SQLite data alongside daily counts and totals. Only the selected energy origin is retained privately. Raw energy and distance intervals, discovery labels, other origins and record IDs stay transient. No titles, notes or routes are retained. Diagnostics counts returned single-writer records starting within the seven dates before deduplication, including potentially incomplete sessions. Lookback records outside these dates do not increase coverage. Additional checks report duplicate counts, withheld date counts and aggregate agreement flags. Reports contain no workout times, sport types, amounts, identifiers or fingerprints.
 
 Diagnostics shows this refresh's activity outcomes in memory. The automatically saved private history report survives relaunch. Each row gives support, permission, completion, outcome, presence, observed count, distinct date count, safe sources and limit flag. Only a complete zero means empty. A capped, interrupted or failed read can show partial evidence. Check permission and completion together. Reports are separate from the dashboard cache. Up to ten technical reports are retained across both report types. Share deliberately with trusted recipients only.
 

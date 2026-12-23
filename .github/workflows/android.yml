@@ -40,6 +40,69 @@ jobs:
         if: github.ref == 'refs/heads/main' && vars.HELIX_DISTRIBUTE != 'true'
         run: echo "::notice::Verification only. Distribution disabled until the owner completes docs/signing.md."
 
+  validation:
+    needs: verify
+    if: github.event_name == 'push' && github.repository == 'AryanFelix/Helix' && github.ref == 'refs/heads/feature/activity-history'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Ensure Android SDK 36 is installed
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" || ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then
+            JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+          fi
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: ./gradlew :app:assembleDebug :app:assembleRelease
+      - run: python3 scripts/validation.py stage validation
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: phone
+        with:
+          name: PHONE-TEST-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            validation/PHONE-TEST/helix-2.4-debug.apk
+            validation/PHONE-TEST/helix-2.4-debug.apk.sha256
+            validation/PHONE-TEST/BUILD.txt
+            validation/PHONE-TEST/NOTICE.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          artifact-ids: ${{ steps.phone.outputs.artifact-id }}
+          merge-multiple: true
+          path: received/PHONE-TEST
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: inspection
+        with:
+          name: UNSIGNED-INSPECTION-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            validation/UNSIGNED-INSPECTION/helix-2.4-release-unsigned.apk
+            validation/UNSIGNED-INSPECTION/helix-2.4-release-unsigned.apk.sha256
+            validation/UNSIGNED-INSPECTION/BUILD.txt
+            validation/UNSIGNED-INSPECTION/NOTICE.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          artifact-ids: ${{ steps.inspection.outputs.artifact-id }}
+          merge-multiple: true
+          path: received/UNSIGNED-INSPECTION
+      - name: Check downloaded contents against the staged builds
+        run: |
+          python3 scripts/validation.py verify received
+          diff -qr validation received
+
   distribute:
     needs: verify
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'AryanFelix/Helix' && github.ref == 'refs/heads/main' && vars.HELIX_DISTRIBUTE == 'true'

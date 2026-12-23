@@ -1,5 +1,7 @@
 # Galaxy S25 Plus · Private phone test
 
+For temporary 2.4 testing follow the [PHONE-TEST installation guide](../README.md#temporary-samsung-test--24). Skip the protected installation steps below. Runner signatures may change between builds. Android cannot install UNSIGNED-INSPECTION.
+
 **Open Helix → Refresh if needed → View summaries and trends**
 
 Try switching tabs and rotating with live collection running. Horizon uses a charcoal theme. Check larger text, a missing date in Trends and today’s step label after midnight. Inspect values privately.
@@ -33,6 +35,10 @@ The technical report includes visibility transitions and counts of valid notific
 Samsung sleeping-app policies, radio loss and Android process termination can interrupt delivery. Start with default battery settings. No exemption is required. With notification permission denied, Android may show the service only in the active apps manager. Its system Stop control can kill the process without a final save. Use Helix Stop for a complete report.
 
 ## Activity evidence and update continuity
+
+Optional active energy source — after Refresh history, open Trends and choose one writer, then refresh on Home. Switching clears only cached energy. Other metrics stay on Zepp. Do not share writer names or screenshots.
+
+Explore **Trends → Workouts → Show details** and the separate active energy and distance dates when available. Confirm local dates around midnight, gaps and partial labels. Private results can establish export coverage for that window only. No readings or screenshots are needed.
 
 **Sync Zepp → Refresh history → choose read permissions → Diagnostics → Share history report (.txt)**. No manual transcription. Keep Helix visible during refresh. The current session shows coverage in Diagnostics. After reopening, the last saved report remains shareable. Check exercise, active calories and distance independently. A denied or capped read cannot establish absence. A complete empty temperature read leaves hardware and export coverage unresolved.
 

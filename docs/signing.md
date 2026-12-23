@@ -1,5 +1,11 @@
 # Protected distribution from main
 
+Permanent signing is intentionally deferred for activity history development. Release gates stay unchanged.
+
+## Temporary validation
+
+Only a verified push to AryanFelix/Helix feature/activity-history runs the validation job. Its separate runner uses Android’s standard debug configuration for PHONE-TEST and leaves UNSIGNED-INSPECTION unsigned. Android cannot install the latter. Each 14-day ZIP contains exactly one APK, its SHA-256 file, BUILD.txt and NOTICE.txt. Check the commit, dev.helix version 2.4 (11) and debug certificate in BUILD.txt. Run `sha256sum -c *.apk.sha256` in the extracted directory. Stop on mismatch. A checksum alone cannot authenticate a publisher. Runner certificates may change on each build, requiring a destructive reinstall. These artifacts offer no permanent update guarantee. No release environment or owner secrets are used.
+
 ## One-time owner setup
 
 1. On a trusted workstation use Bash, Git, OpenSSL, JDK 17 with keytool, base64 and a recent GitHub CLI authenticated as a repository administrator with Actions variable, workflow and environment secret access. In Settings → Environments create or edit **helix-release**. Require a trusted reviewer. Under **Selected branches and tags**, remove the former phase rule and allow only the **branch** `main`, with no tags. Protect main against unreviewed changes.
@@ -10,7 +16,7 @@ The script checks environment restrictions and access before creating a key. It 
 
 ## Verification and updates
 
-PRs and feature pushes cannot sign. The existing android.yml workflow (ID 464248287) keeps its counter. Android code is 100 plus the workflow run number. The transition floor is run 28. The signing job checks the main tip and latest main run, serializes deployments and rejects a changed workflow identity. Use a new main dispatch for a new build. Reruns reuse a code. Only distribute a higher verified version.
+PRs and feature pushes cannot use protected signing. The existing android.yml workflow (ID 464248287) keeps its counter. Android code is 100 plus the workflow run number. The transition floor is run 28. The signing job checks the main tip and latest main run, serializes deployments and rejects a changed workflow identity. Use a new main dispatch for a new build. Reruns reuse a code. Only distribute a higher verified version.
 
 A successful distribute job verifies the two-file artifact before upload and after download. It checks the pinned signer SHA-256, package dev.helix, expected version, non-debuggable flag and exact checksum. On a trusted workstation use Android Build Tools 35.0.0 and compare `apksigner verify --print-certs helix.apk` with the owner fingerprint and `aapt dump badging helix.apk` with the expected package and version. Run `sha256sum -c helix.apk.sha256` before installation. See [phone updates](device.md).
 

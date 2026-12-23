@@ -12,7 +12,7 @@ enum class Writer { ZEPP, GADGETBRIDGE, PHONE_METADATA, OTHER_OR_UNKNOWN }
 enum class Provider { AVAILABLE, UNAVAILABLE, UPDATE_REQUIRED, ERROR }
 enum class Support { YES, NO, UNKNOWN }
 enum class Access { UNCHECKED, GRANTED, DENIED, REVOKED }
-enum class Outcome { NOT_RUN, COMPLETE, LIMIT, REPEATED_TOKEN, RATE_LIMIT, STORAGE_ERROR, CANCELLED, TIMEOUT, API_ERROR, ACCESS_ERROR, UNSUPPORTED }
+enum class Outcome { NOT_RUN, COMPLETE, LIMIT, REPEATED_TOKEN, RATE_LIMIT, STORAGE_ERROR, CANCELLED, TIMEOUT, UNVERIFIED_TOTAL, API_ERROR, ACCESS_ERROR, UNSUPPORTED }
 
 fun classify(origin: String, phone: Boolean): Writer = when (origin) {
     ZEPP -> Writer.ZEPP
@@ -28,7 +28,8 @@ class Coverage {
     var support = Support.UNKNOWN
     var access = Access.UNCHECKED
     var outcome = Outcome.NOT_RUN
-    private var count = 0
+    var count = 0
+        private set
     private val days = mutableSetOf<Int>()
     private val writers = mutableSetOf<Writer>()
 
@@ -41,7 +42,7 @@ class Coverage {
     fun activityStatus(): String = when {
         access == Access.DENIED || access == Access.REVOKED -> "Allow reads in Health Connect and refresh"
         outcome == Outcome.UNSUPPORTED -> "Unavailable in Health Connect"
-        outcome == Outcome.COMPLETE && count == 0 -> "No Zepp records starting in this window"
+        outcome == Outcome.COMPLETE && count == 0 -> "No records starting in this window"
         outcome == Outcome.COMPLETE -> "$count records across ${days.size} dates"
         outcome == Outcome.LIMIT -> "Page limit reached · partial counts only"
         outcome == Outcome.NOT_RUN -> "Not checked · check Health Connect availability"
@@ -112,6 +113,8 @@ class HistoryAudit {
             } catch (_: UnsupportedOperationException) {
                 group.forEach { it.support = Support.NO }
                 Outcome.UNSUPPORTED
+            } catch (_: UnverifiedTotal) {
+                Outcome.UNVERIFIED_TOTAL
             } catch (_: QuotaExceeded) {
                 unfinished(Outcome.RATE_LIMIT)
                 return
@@ -123,9 +126,9 @@ class HistoryAudit {
     }
 
     fun render() = buildString {
-        appendLine("Helix history import · Zepp filter · seven days · provider=$provider")
+        appendLine("Helix history import · selected writer per type · seven days · provider=$provider")
         appendLine("Counts are observations only. Incomplete queries cannot establish absence.")
-        appendLine("Activity counts are Zepp records by start date. No activity totals or session matching.")
+        appendLine("Activity counts are filtered records by start date. No amounts or session details in this report.")
         appendLine("Writer or phone metadata does not identify the wearable. STAGES counts stage entries.")
         rows.forEach { (metric, row) -> appendLine("${metric.name} ${row.summary()}") }
     }

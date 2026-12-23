@@ -33,7 +33,9 @@ private val types: Map<Metric, KClass<out Record>> = mapOf(
 internal fun activityEvidence(week: Week, origin: String, start: Instant): Evidence? =
     if (origin == ZEPP && week.contains(start)) Evidence(week.day(start), Writer.ZEPP) else null
 
-class HistoryClient {
+class HistoryClient(val energyOrigin: String = ZEPP) {
+    init { require(energyOrigin.isNotBlank()) }
+    internal fun writer(metric: Metric) = if (metric == Metric.ACTIVE_CALORIES) energyOrigin else ZEPP
     var sleepInputs: SleepInputs? = null
     val audit = HistoryAudit()
     private lateinit var client: HealthConnectClient
@@ -55,8 +57,9 @@ class HistoryClient {
         return permissions.filterKeys { audit.rows.getValue(it).support == Support.YES }.values.toSet()
     }
 
+    val sources = mutableMapOf<Metric, SourceCounts>()
+    val activity = mutableMapOf<Metric, ActivityWindow>()
     val completed = mutableMapOf<Metric, Series>()
-    private val origins = setOf(DataOrigin(ZEPP))
 
     suspend fun read(progress: (String) -> Unit) {
         val granted = client.permissionController.getGrantedPermissions()
@@ -72,25 +75,34 @@ class HistoryClient {
             progress("${metric.name.replace('_', ' ')} · page ${++pageNumber}")
             try {
                 // Include sessions beginning before the first local midnight.
-                val from = if (metric == Metric.SLEEP) week.midnight(-7) else week.start
+                val from = when (metric) {
+                    Metric.SLEEP -> week.midnight(-7)
+                    Metric.ACTIVE_CALORIES, Metric.DISTANCE -> week.midnight(-1)
+                    else -> week.start
+                }
+                val window = if (metric.auditLabel != null)
+                    activity.getOrPut(metric) { ActivityWindow(week, metric, energyOrigin) } else null
                 val page = client.readRecords(ReadRecordsRequest(
                     recordType = types.getValue(metric),
                     timeRangeFilter = TimeRangeFilter.between(from, week.end),
-                    dataOriginFilter = origins,
+                    dataOriginFilter = setOf(DataOrigin(writer(metric))),
                     pageSize = HistoryAudit.PAGE_SIZE, pageToken = token
                 ))
                 val evidence = mutableListOf<Evidence>()
                 for (record in page.records) {
                     currentCoroutineContext().ensureActive()
                     val meta = record.metadata
-                    if (metric.auditLabel != null) {
-                        val start = when (record) {
-                            is ExerciseSessionRecord -> record.startTime
-                            is ActiveCaloriesBurnedRecord -> record.startTime
-                            is DistanceRecord -> record.startTime
+                    if (window != null) {
+                        if (meta.dataOrigin.packageName != writer(metric)) continue
+                        val interval = when (record) {
+                            is ExerciseSessionRecord -> ActivityInterval(record.startTime, record.endTime, type = record.exerciseType)
+                            is ActiveCaloriesBurnedRecord -> ActivityInterval(record.startTime, record.endTime, record.energy.inKilocalories)
+                            is DistanceRecord -> ActivityInterval(record.startTime, record.endTime, record.distance.inMeters)
                             else -> error("Unexpected activity type")
                         }
-                        activityEvidence(week, meta.dataOrigin.packageName, start)?.let(evidence::add)
+                        window.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, interval)
+                        if (week.contains(interval.start)) evidence.add(Evidence(week.day(interval.start),
+                            if (writer(metric) == ZEPP) Writer.ZEPP else Writer.OTHER_OR_UNKNOWN))
                         continue
                     }
                     if (meta.dataOrigin.packageName != ZEPP) continue
@@ -126,7 +138,17 @@ class HistoryClient {
                     if (last != null) evidence.add(Evidence(week.day(last.at), Writer.ZEPP))
                     candidates.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, points)
                 }
-                if (page.pageToken == null && metric.auditLabel == null) {
+                if (page.pageToken == null && window != null) {
+                    completed[metric] = window.project { request ->
+                        val result = client.aggregate(request)
+                        val value = when (metric) {
+                            Metric.ACTIVE_CALORIES -> result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                            Metric.DISTANCE -> result[DistanceRecord.DISTANCE_TOTAL]?.inMeters
+                            else -> error("Unexpected aggregation")
+                        }
+                        ProviderTotal(value, result.dataOrigins)
+                    }
+                } else if (page.pageToken == null) {
                     completed[metric] = if (metric == Metric.STEPS) stepSeries(week) { request ->
                         val result = client.aggregate(request)
                         check(result.dataOrigins.all { it.packageName == ZEPP })
@@ -135,14 +157,46 @@ class HistoryClient {
                 }
                 AuditPage(evidence, page.pageToken)
             } catch (e: Exception) {
-                if (android.os.Build.VERSION.SDK_INT >= 34 && listOf(e, e.cause).any {
-                        it is android.health.connect.HealthConnectException &&
-                            it.errorCode == android.health.connect.HealthConnectException.ERROR_RATE_LIMIT_EXCEEDED
-                    })
-                    throw QuotaExceeded()
-                throw e
+                throw normalize(e)
             }
         }
+
+        // Run last, inside the same refresh deadline. No writes to completed or audit.
+        for (metric in audit.sourceChecks()) {
+            val counts = SourceCounts()
+            sources[metric] = counts
+            counts.scan { token ->
+                try {
+                    val page = client.readRecords(ReadRecordsRequest(
+                        recordType = types.getValue(metric),
+                        timeRangeFilter = TimeRangeFilter.between(week.start, week.end),
+                        dataOriginFilter = emptySet(), pageSize = HistoryAudit.PAGE_SIZE, pageToken = token
+                    ))
+                    for (record in page.records) {
+                        currentCoroutineContext().ensureActive()
+                        val start = when (record) {
+                            is ExerciseSessionRecord -> record.startTime
+                            is ActiveCaloriesBurnedRecord -> record.startTime
+                            else -> error("Unexpected source type")
+                        }
+                        counts.observe(week, start, record.metadata.dataOrigin.packageName)
+                    }
+                    page.pageToken
+                } catch (e: Exception) {
+                    throw normalize(e)
+                }
+            }
+            if (counts.rateLimited) break
+        }
+    }
+
+    private fun normalize(e: Exception): Exception {
+        if (android.os.Build.VERSION.SDK_INT >= 34 && listOf(e, e.cause).any {
+                it is android.health.connect.HealthConnectException &&
+                    it.errorCode == android.health.connect.HealthConnectException.ERROR_RATE_LIMIT_EXCEEDED
+            })
+            return QuotaExceeded()
+        return e
     }
 
 }

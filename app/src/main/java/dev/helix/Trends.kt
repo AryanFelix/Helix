@@ -17,15 +17,16 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
+fun Trends(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (Tile) -> Unit) {
     val options = data.selectableMetrics()
-    Text("Seven days · Zepp", color = muted)
+    Text("Seven days · Zepp except where labelled", color = muted)
     Column {
         for (tile in options) {
             val series = data.getValue(tile).first ?: continue
             val last = series.weekDays().last { it.reading != null }
             val prefix = if (data[tile]?.second == "COMPLETE") "" else "Earlier data · "
-            SignalRow(tile, titles.getValue(tile), prefix + last.date.format(dayFormat), last.reading, series, open)
+            SignalRow(tile, titles.getValue(tile), (if (tile == Tile.ACTIVE_CALORIES) "$energyLabel · " else "") + prefix + last.date.format(dayFormat) +
+                if (tile in dailyTiles && last.date == series.first.plusDays(6)) " · partial" else "", last.reading, series, open)
         }
     }
     val hidden = titles.keys.filter { it != Tile.LEGACY_SLEEP && it !in options }
@@ -39,6 +40,8 @@ fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
             for (metric in hidden) {
                 Text(titles.getValue(metric), style = MaterialTheme.typography.titleSmall)
                 Text(data.availability(metric).explanation)
+                if (metric in activityTiles && data.availability(metric).cause == Availability.NO_RECORDS)
+                    Text("The writer may not have shared this data. An empty result does not measure activity.")
                 if (metric == Tile.SKIN) Text("Helix reads changes from a baseline. Zepp may not share these with Health Connect.")
             }
         }
@@ -46,7 +49,8 @@ fun Trends(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
 }
 
 @Composable
-fun MetricDetail(data: Snapshots, now: Instant, tile: Tile) {
+fun MetricDetail(data: Snapshots, now: Instant, tile: Tile, energyLabel: String = "Zepp") {
+    if (tile == Tile.ACTIVE_CALORIES) Text("Active energy · $energyLabel", color = flame)
     var explain by rememberSaveable { mutableStateOf(false) }
     val series = data[tile]?.first
     val state = data[tile]?.second
@@ -61,6 +65,9 @@ fun MetricDetail(data: Snapshots, now: Instant, tile: Tile) {
     }
     TextButton({ explain = !explain }) { Text(if (explain) "Hide explanation" else "How is this calculated?") }
     if (explain) Text(definition(tile))
+    if (tile == Tile.EXERCISE && series != null && series.workouts.isNotEmpty()) {
+        key(series.imported) { WorkoutList(series) }
+    }
 }
 
 @Composable
@@ -70,7 +77,7 @@ private fun WeekPlot(series: Series, tile: Tile, now: Instant) {
     val low = values.minByOrNull { it.value }
     val high = values.maxByOrNull { it.value }
     if (low == null || high == null) {
-        Text("No readings in this week")
+        Text(if (days.any { it.point != null } && tile in activityTiles) Availability.WITHHELD.label else "No readings in this week")
         if (days.none { it.point != null }) {
             Text("${days.first().date.format(dayFormat)} – ${days.last().date.format(dayFormat)}")
             return
@@ -81,6 +88,7 @@ private fun WeekPlot(series: Series, tile: Tile, now: Instant) {
     val tone = tile.tone()
     val width = 48.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Text(day.date.format(dayFormat), style = MaterialTheme.typography.titleMedium)
+    if (tile in dailyTiles && selected == 6) Text("Partial day · through refresh", color = muted)
     Text(day.reading.display(tile), style = MaterialTheme.typography.headlineMedium, color = tone, fontFamily = numerals)
     if (high != null && high.value != low?.value) Text("High · ${high.display(tile)}", style = MaterialTheme.typography.labelMedium)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -117,10 +125,77 @@ private fun WeekPlot(series: Series, tile: Tile, now: Instant) {
     Text("Tap a day to inspect · — means unavailable", style = MaterialTheme.typography.bodySmall)
     day.point?.let { point ->
         if (point.detail.isNotBlank()) Text(point.detail)
-        if (tile != Tile.STEPS) {
+        if (tile !in dailyTiles) {
             val label = if (tile in setOf(Tile.MAIN_SPAN_V2, Tile.ASLEEP_V2, Tile.SESSION_HRV_V2, Tile.LEGACY_SLEEP))
                 "Session ended" else "Measured"
             Text("$label ${age(point.at, now)}")
+        }
+    }
+}
+
+@Composable
+private fun WorkoutList(series: Series) {
+    val sessions = series.workouts
+    val zone = java.time.ZoneId.of(series.zone)
+    val stamp = DateTimeFormatter.ofPattern("EEE d MMM · HH:mm XXX").withZone(zone)
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var expanded by rememberSaveable { mutableIntStateOf(-1) }
+    Text("All sessions · Zepp", style = MaterialTheme.typography.titleLarge)
+    Text("Newest first · elapsed includes pauses", color = muted)
+    val start = page * 6
+    for (index in start until minOf(start + 6, sessions.size)) {
+        val workout = sessions[index]
+        val seconds = workout.elapsed.seconds
+        val show = expanded == index
+        HorizontalDivider()
+        Column(Modifier.fillMaxWidth().clickable(onClickLabel = if (show) "Collapse" else "Show session") {
+            expanded = if (show) -1 else index
+        }.padding(vertical = 8.dp)) {
+            Text("${workout.label}   ·   %d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60),
+                color = lilac, style = MaterialTheme.typography.titleLarge)
+            Text("Start  ${stamp.format(workout.start)}")
+            if (show) Text("End    ${stamp.format(workout.end)}")
+            Text(if (show) "Hide details" else "Show details", color = muted)
+        }
+    }
+    Row {
+        if (page > 0) TextButton({ page-- }) { Text("Newer") }
+        if (start + 6 < sessions.size) TextButton({ page++ }) { Text("Older") }
+    }
+}
+
+@Composable
+fun EnergyPicker(options: List<EnergyChoice>, selected: EnergyChoice, complete: Boolean,
+                 busy: Boolean, data: Snapshots, select: (EnergyChoice) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(options.size > 1 && data.availability(Tile.ACTIVE_CALORIES).display == Availability.NO_RECORDS) }
+    Panel {
+        Text("Active energy source", style = MaterialTheme.typography.titleMedium)
+        Text(selected.label, color = flame, style = MaterialTheme.typography.headlineSmall)
+        val status = data.availability(Tile.ACTIVE_CALORIES)
+        if (status.display != Availability.AVAILABLE) Text(status.explanation)
+        TextButton({ expanded = !expanded }) {
+            Text(if (expanded) "Close sources" else "Choose source")
+        }
+        if (expanded) {
+            Text("One writer at a time. An app name does not identify a wearable. Switching clears only cached active energy. Refresh on Home after choosing.")
+            if (!complete) Text("Source list incomplete · refresh history to check again.", color = muted)
+            for (choice in options) {
+                val active = choice.origin == selected.origin
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .selectable(active, enabled = !busy, role = Role.RadioButton) {
+                        select(choice)
+                        expanded = false
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(active, onClick = null, enabled = !busy)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(choice.label)
+                        Text(listOfNotNull(if (choice.origin == ZEPP) "Default" else null,
+                            choice.count?.let { "$it records seen" }, if (active) "Selected" else null)
+                            .joinToString(" · "), color = muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
 }

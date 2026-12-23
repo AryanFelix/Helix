@@ -86,20 +86,24 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, 
                         IconButton({ detail = null }, Modifier.semantics { contentDescription = "Back" }) { GlyphIcon(Glyph.BACK) }
                         Text(titles.getValue(selected), style = MaterialTheme.typography.headlineSmall)
                     }
-                    MetricDetail(history.dashboard, now, selected)
+                    MetricDetail(history.dashboard, now, selected, history.energy.label)
                 } else if (home) {
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         Refresh(history, now, checkHistory)
                     }
-                    HorizonHome(history.dashboard, now) { detail = it }
+                    HorizonHome(history.dashboard, now, history.energy.label) { detail = it }
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         Live(app, start, notificationsEnabled)
                         if (history.dashboard.isNotEmpty()) TextButton(checkHistory, enabled = !history.busy) { Text("Refresh history") }
-                        Text("Zepp writes this history. Device unverified.", style = MaterialTheme.typography.bodySmall, color = muted)
+                        Text("Zepp history · active energy source in Trends. Device unverified.", style = MaterialTheme.typography.bodySmall, color = muted)
                     }
                 } else {
                     Text(pages[page], style = MaterialTheme.typography.headlineLarge, fontFamily = numerals)
-                    if (page == 1) Trends(history.dashboard, now) { detail = it }
+                    if (page == 1) {
+                        EnergyPicker(history.choices, history.energy, history.discoveryComplete, history.busy,
+                            history.dashboard, history::selectEnergy)
+                        Trends(history.dashboard, now, history.energy.label) { detail = it }
+                    }
                     else Diagnostics(app, history, notificationsEnabled, share, shareHistory)
                 }
             }
@@ -114,8 +118,8 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
     val incomplete = data.values.map { it.second }.filterNot { it in setOf("COMPLETE", "UNSUPPORTED") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Masthead(last, now, history.busy, refresh)
-        if (!history.busy && history.activityResults.isEmpty()) {
-            Text("Refresh also checks Zepp exercise, active calories and distance coverage. Choose which reads to allow.",
+        if (!history.busy && Tile.EXERCISE !in data) {
+            Text("Refresh imports Zepp workouts and distance and checks active energy writers. Choose which reads to allow.",
                 color = muted, style = MaterialTheme.typography.bodySmall)
         }
         if (last == null && !history.busy) {
@@ -204,7 +208,7 @@ private fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boo
         if (!history.busy && history.lastChecks.isNotEmpty()) Text(history.lastChecks)
         if (history.file != null) Button(shareHistory, enabled = !history.busy) { Text("Share history report (.txt)") }
         if (!history.busy && history.activityResults.isNotEmpty()) {
-            Text("Activity coverage · Zepp", style = MaterialTheme.typography.titleMedium)
+            Text("Activity coverage · selected writers", style = MaterialTheme.typography.titleMedium)
             Text("Records by start date. The writing app cannot identify the strap.", color = muted)
             history.activityResults.forEach { Text(it) }
             HorizontalDivider()

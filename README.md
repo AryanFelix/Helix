@@ -1,12 +1,12 @@
-# Helix · Android companion 2.3
+# Helix · Android companion 2.4
 
-[Horizon through the day](design/horizon.png) · [Metric and device roadmap](docs/zepp.md) · [Protected signing setup](docs/signing.md)
+[Horizon through the day](design/README.md) · [Metric and device roadmap](docs/zepp.md) · [Protected signing setup](docs/signing.md)
 
 Horizon shows available metrics in Trends. Open **Why are some metrics missing?** for empty results, permission issues and refresh failures. Older data stays dated.
 
 **Open Helix → Refresh if needed → View summaries and trends**
 
-- **Home** follows local time. Before noon, Horizon leads with the latest dated main sleep. From noon it leads with today’s Zepp steps so far. From 18:00 the recap adds yesterday’s recorded steps if both dates are available in the same import. The comparison is a partial day against a prior day. It does not estimate exertion. Tap the headline or any metric row to open the seven-day detail. Scroll down for optional live heart rate. Sync Zepp before **Refresh history**, approve reads if asked and keep Helix visible while refreshing.
+- **Home** follows local time. Before noon, Horizon leads with the latest dated main sleep. From noon it leads with today’s Zepp steps so far or another available activity summary. From 18:00 the recap adds yesterday’s recorded steps if both dates are available in the same import. The comparison is a partial day against a prior day. It does not estimate exertion. Tap the headline or any metric row to open the seven-day detail. Scroll down for optional live heart rate. Sync Zepp before **Refresh history**, approve reads if asked and keep Helix visible while refreshing.
 - **Trends** lets you select a metric and tap a day in its seven-day window. The overview uses bars for totals and durations and lines for readings. Each detail dot represents one available summary. A dash means unavailable. Read **How is this calculated?** for the definition. A previous snapshot retains its original dates and import age.
 - **Diagnostics** shows exercise, active calorie and distance coverage after refresh, permission guidance, refresh outcomes, separate history and Bluetooth report buttons, and the cache deletion control.
 
@@ -16,11 +16,21 @@ Helix stores daily health summaries, selected sleep windows, stage durations and
 
 The dashboard separates latest HRV from the [Helix main-session median](docs/sleep.md). Session span and recorded sleep are different. Missing staging or observations can leave a summary unavailable. Automatic checks compare projections with cache readback and repeated inputs when available. Share only the technical report privately.
 
-## Activity availability
+## Activity history
 
-During **Refresh history**, Android asks for read access to exercise, active calories and distance alongside the existing history permissions. Choose individually. Diagnostics and the automatic history report distinguish complete, empty, denied, unsupported, capped and failed reads. These three checks count Zepp-written records and dates only. No workout details, routes, activity amounts or scores enter the dashboard. See [privacy and permissions](docs/history.md).
+During **Refresh history**, choose which Health Connect reads to allow. From noon, tap a movement row on Home or use **Trends → Workouts → Show details** at any time. Sessions appear once on the start date with elapsed time including pauses. Active energy and distance are separate daily totals. A dash can indicate a gap or overlapping records that prevent a reliable total. Tap a date to inspect. See [activity definitions](docs/activity.md) and [privacy and permissions](docs/history.md).
 
-## Install on Samsung without building
+The private cache includes workout type and start/end times. The technical report excludes these details and all activity amounts. A phone refresh demonstrated Zepp distance access. Zepp remains the default. To use another app for active energy only, choose **Refresh history → Trends → Choose source → select a writer → Home → Refresh history**. Selecting a writer clears the prior energy series. Helix never blends writers or guesses the wearable. App labels stay on this phone. See [source handling](docs/activity.md) and [synthetic previews](design/energy.png). Permanent signing is intentionally deferred. The temporary validation channel below is separate from protected releases.
+
+## Temporary Samsung test · 2.4
+
+Sign in to GitHub and open a successful [feature branch push](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Afeature%2Factivity-history+event%3Apush). Under Artifacts download **PHONE-TEST** within 14 days. Extract in My Files, check the APK against its SHA-256 file, then open `helix-2.4-debug.apk`. Temporarily allow My Files under **Install unknown apps** and revoke that permission afterward. Sync Zepp → Refresh history → Diagnostics → Share history report (.txt) privately.
+
+Fresh runners may use different debug certificates. If installation reports an incompatible signature, save needed reports privately before choosing to uninstall Helix and reinstall. Uninstalling erases the local dashboard and reports. Leave Zepp paired. No update continuity is guaranteed.
+
+**UNSIGNED-INSPECTION** contains an unsigned release variant. Android cannot install it. Both ZIPs include BUILD.txt and NOTICE.txt. See [validation details](docs/signing.md).
+
+## Protected Samsung distribution after provisioning
 
 After [owner setup](docs/signing.md), sign in to GitHub and open [main runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
 

@@ -23,6 +23,31 @@ class HistoryPrivacyActivity : ComponentActivity() {
 class HistoryCheck(app: Application) : AndroidViewModel(app) {
     var dashboard by mutableStateOf<Map<Tile, Pair<Series?, String>>>(emptyMap())
         private set
+    var energy by mutableStateOf(EnergyChoice(ZEPP, "Zepp", null))
+        private set
+    var choices by mutableStateOf(listOf(energy))
+        private set
+    var discoveryComplete by mutableStateOf(false)
+        private set
+
+    fun selectEnergy(choice: EnergyChoice) {
+        if (busy || choice !in choices || choice.origin == energy.origin) return
+        busy = true
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { database().use { it.selectEnergy(choice.origin) } }.isSuccess
+            }
+            if (ok) {
+                dashboard = dashboard - Tile.ACTIVE_CALORIES
+                energy = choice
+                activityResults = emptyList()
+                lastChecks = ""
+                message = "Energy source changed. Refresh history on Home. Previous reports are unchanged."
+            } else message = "Dashboard storage error. Source unchanged."
+            busy = false
+        }
+    }
+
     private val checks = CalculationChecks()
     private fun database() = DashboardDb(getApplication<Application>())
     fun clear() {
@@ -30,7 +55,11 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
         busy = true
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { database().use { it.clear() } }.isSuccess }
-            if (ok) { dashboard = emptyMap(); checks.clear(); lastChecks = ""; activityResults = emptyList() }
+            if (ok) {
+                energy = EnergyChoice(ZEPP, "Zepp", null)
+                choices = listOf(energy)
+                discoveryComplete = false
+                dashboard = emptyMap(); checks.clear(); lastChecks = ""; activityResults = emptyList() }
             message = if (ok) "Dashboard cleared. Health Connect and technical reports unchanged." else "Could not clear dashboard."
             busy = false
         }
@@ -53,7 +82,19 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             busy = true
-            dashboard = withContext(Dispatchers.IO) { runCatching { database().use { it.load() } }.getOrDefault(emptyMap()) }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    database().use { db ->
+                        val selected = db.energyOrigin()
+                        val options = energyChoices(selected, emptyMap(), getApplication<Application>()::writerLabel)
+                        Triple(db.load(), options, options.first { it.origin == selected })
+                    }
+                }.getOrNull()
+            }?.let { (data, options, selected) ->
+                choices = options
+                energy = selected
+                dashboard = data
+            }
             busy = false
             val previous = withContext(Dispatchers.IO) { runCatching { store.latest() }.getOrNull() }
             if (file == null) file = previous
@@ -64,7 +105,7 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
         if (busy) return
         busy = true
         message = "Checking Health Connect…"
-        val source = HistoryClient()
+        val source = HistoryClient(energy.origin)
         client = source
         task = viewModelScope.launch {
             try {
@@ -117,20 +158,28 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     database().use { db ->
                         val projection = project(source, states)
-                        db.replace(projection.values, projection.status)
+                        db.replace(projection.values, projection.status, source.energyOrigin)
                         db.load().also { diagnostics = checks.verify(source.sleepInputs, projection, it) }
                     }
                 }.getOrNull()
             }
             if (updated != null) dashboard = updated
-            else audit.rows.forEach { (metric, row) ->
-                if (metric.auditLabel == null && row.outcome == Outcome.COMPLETE) row.outcome = Outcome.STORAGE_ERROR
+            else audit.rows.forEach { (_, row) ->
+                if (row.outcome == Outcome.COMPLETE) row.outcome = Outcome.STORAGE_ERROR
             }
+            val discovery = source.sources[Metric.ACTIVE_CALORIES]
+            discoveryComplete = discovery?.complete == true
+            choices = withContext(Dispatchers.IO) {
+                energyChoices(energy.origin, discovery?.writers.orEmpty(), getApplication<Application>()::writerLabel)
+            }
+            energy = choices.first { it.origin == energy.origin }
             activityResults = audit.rows.mapNotNull { (metric, row) ->
                 metric.auditLabel?.let { "$it · ${row.activityStatus()}" }
             }
-            lastChecks = diagnostics.trim()
-            val report = audit.render() + diagnostics
+            lastChecks = (listOf(diagnostics.trim()) + source.activity.values.map { it.summary() } +
+                source.sources.map { (metric, counts) -> "All writers $metric ${counts.summary()}" }).joinToString("\n")
+            val category = if (source.energyOrigin == ZEPP) "ZEPP" else "OTHER"
+            val report = audit.render() + "Energy selection=$category\n" + lastChecks + "\n"
             val saved = withContext(Dispatchers.IO) { runCatching { store.save(report) }.getOrNull() }
             if (saved != null) file = saved
             val completed = audit.rows.values.count { it.outcome == Outcome.COMPLETE }

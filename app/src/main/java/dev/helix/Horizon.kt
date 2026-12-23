@@ -25,7 +25,9 @@ val muted = Color(0xffabb3be)
 val numerals = FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD))
 
 fun Tile.tone() = when (this) {
-    Tile.STEPS -> lime
+    Tile.STEPS, Tile.DISTANCE -> lime
+    Tile.ACTIVE_CALORIES -> flame
+    Tile.EXERCISE -> lilac
     Tile.HRV, Tile.SESSION_HRV_V2 -> lilac
     Tile.HEART_RATE, Tile.RESTING_HEART_RATE -> flame
     else -> ice
@@ -96,7 +98,7 @@ private fun Ribbon(color: Color) {
 @Composable
 private fun Sparkline(tile: Tile, series: Series) {
     val tone = tile.tone()
-    val bars = tile in setOf(Tile.ASLEEP_V2, Tile.STEPS, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP)
+    val bars = tile in dailyTiles || tile in setOf(Tile.ASLEEP_V2, Tile.STEPS, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP)
     val readings = series.weekDays().map { it.reading?.value }
     val low = if (bars) 0.0 else readings.filterNotNull().minOrNull() ?: return
     val high = readings.filterNotNull().maxOrNull() ?: return
@@ -126,7 +128,7 @@ private fun Sparkline(tile: Tile, series: Series) {
 @Composable
 fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series: Series, open: (Tile) -> Unit) {
     val glyph = when (tile) {
-        Tile.STEPS -> Glyph.STEPS
+        Tile.STEPS, Tile.DISTANCE -> Glyph.STEPS
         Tile.ASLEEP_V2, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP -> Glyph.SLEEP
         Tile.RESTING_HEART_RATE, Tile.HEART_RATE -> Glyph.HEART
         else -> Glyph.PULSE
@@ -153,20 +155,24 @@ fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series
 }
 
 @Composable
-fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
+fun HorizonHome(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (Tile) -> Unit) {
     val zone = ZoneId.systemDefault()
     val model = data.horizon(now, zone)
     val sleep = model.focus == Focus.SLEEP
     val recap = model.focus == Focus.RECAP
     val main = model.session
     val spans = main?.reading
-    val hero = if (!sleep) Tile.STEPS else if (model.asleep != null) Tile.ASLEEP_V2 else Tile.MAIN_SPAN_V2
-    val value = if (!sleep) model.steps else model.asleep ?: spans
+    val movement = dailyTiles.associateWith { tile ->
+        data[tile]?.takeIf { it.second == "COMPLETE" }?.first?.today(now, zone)
+    }.filterValues { it != null }
+    val lead = if (Tile.STEPS in movement) Tile.STEPS else movement.keys.firstOrNull() ?: Tile.STEPS
+    val hero = if (!sleep) lead else if (model.asleep != null) Tile.ASLEEP_V2 else Tile.MAIN_SPAN_V2
+    val value = if (!sleep) movement[lead] ?: model.steps else model.asleep ?: spans
     val date = if (sleep) main?.date else now.atZone(zone).toLocalDate()
     val dateLabel = date?.format(DateTimeFormatter.ofPattern("EEE d MMM"))?.uppercase()
     val label = when (model.focus) {
         Focus.SLEEP -> "MAIN SLEEP"
-        Focus.MOVEMENT -> "STEPS TODAY"
+        Focus.MOVEMENT -> "MOVEMENT TODAY"
         Focus.RECAP -> "EVENING RECAP"
     }
     val color = if (sleep) ice else if (recap) lilac else lime
@@ -177,21 +183,38 @@ fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
         if (value != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(value.display(hero), Modifier.weight(1f), fontFamily = numerals,
-                    fontSize = 72.sp, letterSpacing = (-2).sp)
+                    fontSize = if (hero in activityTiles || LocalDensity.current.fontScale > 1.2f) 42.sp else 72.sp, letterSpacing = (-2).sp)
                 GlyphIcon(Glyph.NEXT, color)
             }
             Text(when {
                 sleep && model.asleep != null -> "Recorded asleep  ·  ${spans.display(Tile.MAIN_SPAN_V2)} span"
                 sleep -> "Session span  ·  time asleep unavailable"
-                else -> "Steps so far  ·  imported ${stamp?.let { age(it, now) }}"
+                hero == Tile.ACTIVE_CALORIES -> "Active energy so far · $energyLabel · imported ${stamp?.let { age(it, now) }}"
+                hero == Tile.STEPS -> "Steps so far  ·  imported ${stamp?.let { age(it, now) }}"
+                else -> "${titles[hero]} so far · imported ${stamp?.let { age(it, now) }}"
             })
             if (recap && model.yesterday != null)
-                Text("Yesterday  ·  ${model.yesterday.display(Tile.STEPS)} steps recorded", color = muted)
+                Text("Yesterday · full day  ·  ${model.yesterday.display(Tile.STEPS)} steps recorded", color = muted)
             if (data[hero]?.second != "COMPLETE") Text("Earlier import · refresh to update", color = MaterialTheme.colorScheme.error)
         } else {
             Text(if (sleep) "Sleep data unavailable" else "Today’s steps unavailable", style = MaterialTheme.typography.headlineMedium)
             Text(if (data[hero]?.second == "COMPLETE" || hero !in data) "Sync Zepp and refresh history."
                 else data.availability(hero).cause.label)
+        }
+    }
+    if (!sleep) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            for ((tile, point) in movement) {
+                if (tile == lead) continue
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open(tile) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (tile == Tile.ACTIVE_CALORIES) "Active energy\n$energyLabel" else titles.getValue(tile), Modifier.weight(1f), color = muted)
+                    Spacer(Modifier.width(12.dp))
+                    Text(point.display(tile), Modifier.weight(1.3f), color = tile.tone(),
+                        fontFamily = numerals, fontSize = 21.sp)
+                    GlyphIcon(Glyph.NEXT, muted)
+                }
+            }
         }
     }
     Ribbon(color)
@@ -220,6 +243,7 @@ fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
             val series = data.getValue(Tile.STEPS).first!!
             SignalRow(Tile.STEPS, "Steps today", note(Tile.STEPS, "Imported ${age(series.imported, now)}"), model.steps, series, open)
         }
-        if (data.selectableMetrics().isEmpty()) Text("Refresh history to see your available metrics.", color = muted)
+        if (data.selectableMetrics().isEmpty() && data.isNotEmpty())
+            Text("See Trends for missing metrics and access details.", color = muted)
     }
 }
