@@ -1,4 +1,4 @@
-# Phase 1B · Dashboard semantics
+# Phase 1C · Dashboard semantics
 
 **Confirmed by source inspection, 2026-12-22 UTC.** The [official AndroidX 1.1.0 source and API documentation](https://dl.google.com/dl/android/maven2/androidx/health/connect/connect-client/1.1.0/connect-client-1.1.0-sources.jar) describe ReadRecordsRequest pagination, AggregateRequest origin filters, nullable aggregation metrics and HealthConnectClient changes tokens including expiry. The [sync](https://developer.android.com/health-and-fitness/health-connect/sync-data) and [aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data) guides returned HTTP 403 here. Online guidance needs rechecking.
 
@@ -13,6 +13,6 @@ Read pages of 1,000 until no token remains. Limit to 50 pages per type and two m
 ## Cards
 
 - Recorded HR, resting HR, HRV (RMSSD in ms), oxygen saturation, respiratory rate and skin temperature delta show the last available sample per date. HR uses the last in-window sample per record. Skin deltas are relative to a baseline. HRV is not restricted to sleep. No inferred RR or scores.
-- Sleep shows the most recently ending session span per wake date, including awake time. No summing overlapping sessions. Stage durations are clipped to the visible span and earlier-starting stages take precedence on overlap. Whole minutes truncate. Missing stages remain unavailable. Stage dates and session end dates can differ.
+- [Main sleep, recorded time asleep and session HRV](sleep.md) use version 2 definitions. The latest provider readings remain independent.
 - Steps use Health Connect COUNT_TOTAL once per local day filtered to Zepp. The provider resolves intervals. Helix never adds raw overlapping records or other writers. The last available date is labelled because an aggregate has no single measurement time. Provider-specific duplicate handling needs phone comparison.
 - The large value is the latest nonmissing day. The seven smaller values show dated daily points rounded for display. Dashes mean missing. Import age refers to cache refresh, independent of measurement age.

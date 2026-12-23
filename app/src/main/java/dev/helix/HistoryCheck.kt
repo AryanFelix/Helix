@@ -21,15 +21,16 @@ class HistoryPrivacyActivity : ComponentActivity() {
 }
 
 class HistoryCheck(app: Application) : AndroidViewModel(app) {
-    var dashboard by mutableStateOf<Map<Metric, Pair<Series?, String>>>(emptyMap())
+    var dashboard by mutableStateOf<Map<Tile, Pair<Series?, String>>>(emptyMap())
         private set
+    private val checks = CalculationChecks()
     private fun database() = DashboardDb(getApplication<Application>())
     fun clear() {
         if (busy) return
         busy = true
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { database().use { it.clear() } }.isSuccess }
-            if (ok) dashboard = emptyMap()
+            if (ok) { dashboard = emptyMap(); checks.clear() }
             message = if (ok) "Dashboard cleared. Health Connect and technical reports unchanged." else "Could not clear dashboard."
             busy = false
         }
@@ -107,17 +108,19 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
             val states = audit.rows.filterKeys { it != Metric.STAGES }.mapValues { (_, row) ->
                 if (row.access == Access.DENIED) "DENIED" else row.outcome.name
             }
+            var diagnostics = "Checks: NOT_ASSESSED"
             val updated = withContext(Dispatchers.IO) {
                 runCatching {
                     database().use { db ->
-                        db.replace(source.completed.filterKeys { states[it] == "COMPLETE" }, states)
-                        db.load()
+                        val projection = project(source, states)
+                        db.replace(projection.values, projection.status)
+                        db.load().also { diagnostics = checks.verify(source.sleepInputs, projection, it) }
                     }
                 }.getOrNull()
             }
             if (updated != null) dashboard = updated
             else audit.rows.values.filter { it.outcome == Outcome.COMPLETE }.forEach { it.outcome = Outcome.STORAGE_ERROR }
-            val report = audit.render()
+            val report = audit.render() + diagnostics
             val saved = withContext(Dispatchers.IO) { runCatching { store.save(report) }.getOrNull() }
             if (saved != null) file = saved
             val completed = audit.rows.values.count { it.outcome == Outcome.COMPLETE }

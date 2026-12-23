@@ -10,14 +10,17 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 private val labels = linkedMapOf(
-    Metric.RESTING_HEART_RATE to ("Resting pulse" to "bpm"),
-    Metric.HRV to ("HRV · RMSSD" to "ms"),
-    Metric.SLEEP to ("Sleep session span" to "min"),
-    Metric.STEPS to ("Daily steps" to "steps"),
-    Metric.SPO2 to ("Oxygen saturation" to "%"),
-    Metric.RESPIRATION to ("Respiratory rate" to "breaths/min"),
-    Metric.HEART_RATE to ("Recorded heart rate" to "bpm"),
-    Metric.SKIN to ("Skin temperature change" to "°C")
+    Tile.RESTING_HEART_RATE to ("Provider resting pulse" to "bpm"),
+    Tile.HRV to ("Latest HRV · RMSSD" to "ms"),
+    Tile.MAIN_SPAN_V2 to ("Main session span" to "min"),
+    Tile.ASLEEP_V2 to ("Recorded time asleep" to "min"),
+    Tile.SESSION_HRV_V2 to ("Helix · session RMSSD median" to "ms"),
+    Tile.LEGACY_SLEEP to ("Legacy · main sleep summaries" to "min"),
+    Tile.STEPS to ("Zepp daily steps" to "steps"),
+    Tile.SPO2 to ("Oxygen saturation" to "%"),
+    Tile.RESPIRATION to ("Respiratory rate" to "breaths/min"),
+    Tile.HEART_RATE to ("Recorded heart rate" to "bpm"),
+    Tile.SKIN to ("Skin temperature change" to "°C")
 )
 
 private fun age(time: Instant, now: Instant): String {
@@ -45,7 +48,7 @@ fun Dashboard(history: HistoryCheck) {
     val style = MaterialTheme.typography
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Seven days · Zepp", style = style.titleLarge)
-        Text("Writer only · device unverified. Daily last readings, latest session span or step total. Dashes mean unavailable.", style = style.bodySmall)
+        Text("Writer only · device unverified. Session median uses all provider observations during the main span, including awake periods. Dashes mean unavailable.", style = style.bodySmall)
         for ((metric, label) in labels) {
             val (series, state) = history.dashboard[metric] ?: continue
             val last = series?.days?.filterNotNull()?.lastOrNull()
@@ -58,11 +61,13 @@ fun Dashboard(history: HistoryCheck) {
                     if (series != null) {
                         if (last == null) Text("No Zepp readings in this window")
                         else {
-                            val display = if (metric == Metric.STEPS) last.value.toLong().toString()
+                            val display = if (metric == Tile.STEPS) last.value.toLong().toString()
                                 else "%.1f".format(last.value)
-                            Text("$display $unit", style = style.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(if (last.missing) "Unavailable" else "$display $unit", style = style.headlineSmall, color = MaterialTheme.colorScheme.primary)
                             if (last.detail.isNotEmpty()) Text(last.detail)
-                            val source = if (metric == Metric.STEPS) "Last day with data · ${series.first.plusDays(series.days.indexOfLast { it != null }.toLong())}"
+                            val source = if (metric == Tile.STEPS) "Last day with data · ${series.first.plusDays(series.days.indexOfLast { it != null }.toLong())}"
+                                else if (metric in setOf(Tile.MAIN_SPAN_V2, Tile.ASLEEP_V2, Tile.SESSION_HRV_V2, Tile.LEGACY_SLEEP))
+                                    "Session ended ${age(last.at, now)}"
                                 else "Measured ${age(last.at, now)}"
                             Text(source, style = style.bodySmall)
                         }
@@ -71,7 +76,7 @@ fun Dashboard(history: HistoryCheck) {
                             series.days.forEachIndexed { index, point ->
                                 Column {
                                     Text(series.first.plusDays(index.toLong()).format(DateTimeFormatter.ofPattern("dd MMM")), style = style.labelSmall)
-                                    Text(point?.let { if (metric == Metric.SKIN) "%.1f".format(it.value) else "%.0f".format(it.value) } ?: "—", style = style.labelMedium)
+                                    Text(point?.takeUnless { it.missing }?.let { if (metric == Tile.SKIN) "%.1f".format(it.value) else "%.0f".format(it.value) } ?: "—", style = style.labelMedium)
                                 }
                             }
                         }

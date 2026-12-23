@@ -27,6 +27,7 @@ private val types: Map<Metric, KClass<out Record>> = mapOf(
 )
 
 class HistoryClient {
+    var sleepInputs: SleepInputs? = null
     val audit = HistoryAudit()
     private lateinit var client: HealthConnectClient
     private val permissions = types.mapValues { HealthPermission.getReadPermission(it.value) }
@@ -53,6 +54,7 @@ class HistoryClient {
     suspend fun read(progress: (String) -> Unit) {
         val granted = client.permissionController.getGrantedPermissions()
         val week = Week(Instant.now(), ZoneId.systemDefault())
+        val inputs = SleepInputs(week).also { sleepInputs = it }
         var candidates = Candidates(week)
         var pageNumber = 0
         audit.query(permissions.filterValues { it in granted }.keys) { metric, token ->
@@ -90,7 +92,10 @@ class HistoryClient {
                             val stages = record.stages.map { Stage(it.startTime, it.endTime, it.stage) }
                             for (stage in stages) if (stage.until > week.start && stage.from < week.end)
                                 evidence.add(Evidence(week.day(maxOf(stage.from, week.start)), Writer.ZEPP, true))
-                            listOfNotNull(sleepPoint(week, record.startTime, record.endTime, stages))
+                            val night = clip(week, record.startTime, record.endTime, stages)
+                            inputs.sleep(meta.id, meta.lastModifiedTime, night)
+                            if (night != null) evidence.add(Evidence(week.day(minOf(night.end, week.end.minusNanos(1))), Writer.ZEPP))
+                            continue
                         }
                         is StepsRecord -> {
                             if (record.endTime > week.start && record.startTime < week.end)
@@ -99,6 +104,7 @@ class HistoryClient {
                         }
                         else -> throw UnsupportedOperationException()
                     }
+                    if (metric == Metric.HRV) inputs.hrv(meta.id, meta.lastModifiedTime, points.single())
                     val last = points.filter { week.contains(it.at) }.maxByOrNull { it.at }
                     if (last != null) evidence.add(Evidence(week.day(last.at), Writer.ZEPP))
                     candidates.put(meta.dataOrigin.packageName, meta.id, meta.lastModifiedTime, points)

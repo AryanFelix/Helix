@@ -1,6 +1,6 @@
-# Handover · Phase 1B
+# Handover · Phase 1C
 
-PHASE_1B_AWAITING_DASHBOARD_VALIDATION
+PHASE_1C_AWAITING_DEVICE_VALIDATION
 
 2026-12-22 UTC. Initial checkout and remote had no commits or AGENTS.md. Empty baseline on main for review. All implementation belongs on phase-0/data-access.
 
@@ -53,3 +53,11 @@ Clean build with JDK 17 and compile SDK 36, 30 synthetic and simulated tests pas
 The dashboard imports a seven-date projection. Verify repeated refresh after normal Zepp sync, compare only Zepp step totals, check overnight sleep and stage coverage, cancel a refresh, reopen offline and clear local data. Retest BLE and both report buttons. See [definitions](history.md) and [phone flow](device.md). No Phase 1B phone results yet.
 
 Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. All 36 synthetic and simulated tests passed with zero skips, lint found no issues and the debug APK signature verified.
+
+## Phase 1C · Handover
+
+Confirmed by user report for 1B. All nine Zepp-filtered checks completed, including previously capped signals. The import observed sleep sessions and stages, HRV, heart and respiratory data, oxygen saturation and step records. Skin temperature was empty. A separate brief BLE attempt received valid notifications without reported malformed packets, link losses or retries. These results do not validate displayed values, step totals or repeatability. No phone reports were committed.
+
+Use [the phone flow](device.md) and [definitions v2](sleep.md). Retest a repeated refresh and the two independent report buttons. No Phase 1C phone validation yet.
+
+Local verification ran `./gradlew clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. All 43 tests passed, none skipped. Lint reported zero errors and one OldTargetApi warning for the retained target SDK 35. APK signature and merged backup rules verified.

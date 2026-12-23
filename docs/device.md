@@ -29,8 +29,10 @@ The technical report includes visibility transitions and counts of valid notific
 
 Samsung sleeping-app policies, radio loss and Android process termination can interrupt delivery. Start with default battery settings. No exemption is required. With notification permission denied, Android may show the service only in the active apps manager. Its system Stop control can kill the process without a final save. Use Helix Stop for a complete report.
 
-## Phase 1B · Dashboard
+## Phase 1C · Dashboard
 
-Sync Zepp normally. **Refresh history → approve reads → wait → view dashboard**. Leave Helix visible. Check the dates, step source, latest sleep and the age of measurements privately. Refresh twice with unchanged upstream data and check for inflation. Cancel another refresh and verify previous values are labelled. Reopen Helix and confirm the cache survives. Test during live BLE collection and confirm it stays connected. Share only the technical import report privately if needed.
+Sync Zepp normally. **Refresh history → approve reads if asked → view dashboard → Share history report (.txt)**. Leave Helix visible. Check the dates, step source, latest sleep and the age of measurements privately. Refresh twice with unchanged upstream data and check for inflation. Cancel another refresh and verify previous values are labelled. Reopen Helix and confirm the cache survives. Test during live BLE collection and confirm it stays connected. Share only the technical import report privately if needed.
 
 Use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. A debug signing conflict may require uninstalling Helix, which also removes its cache. Leave Zepp paired.
+
+Refresh twice with Helix still open to exercise the comparison. No manual transcription is needed. Check that the selected session, stage coverage, window and observation count make sense privately. A changed upstream record or clipped window can make repeat comparison unavailable. Share the technical file only. Uninstalling a conflicting debug build deletes the old database, so a fresh install cannot validate migration.

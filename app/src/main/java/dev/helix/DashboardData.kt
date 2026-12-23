@@ -16,7 +16,7 @@ class Week(val end: Instant, val zone: ZoneId) {
     fun contains(at: Instant) = at >= start && at < end
 }
 
-data class Point(val at: Instant, val value: Double, val detail: String = "")
+data class Point(val at: Instant, val value: Double, val detail: String = "", val missing: Boolean = false)
 data class Stage(val from: Instant, val until: Instant, val code: Int)
 data class Series(val days: List<Point?>, val first: LocalDate, val zone: String, val imported: Instant)
 
@@ -42,45 +42,32 @@ class Candidates(private val week: Week) {
     }
 }
 
-fun sleepPoint(week: Week, start: Instant, end: Instant, stages: List<Stage>): Point? {
-    val from = maxOf(start, week.start)
-    val until = minOf(end, week.end)
-    if (until <= from) return null
-    val labels = listOf("Unknown", "Awake", "Sleeping", "Out of bed", "Light", "Deep", "REM", "Awake in bed")
-    val totals = sortedMapOf<String, Long>()
-    var cursor = from
-    for (stage in stages.sortedBy { it.from }) {
-        val a = maxOf(cursor, stage.from)
-        val b = minOf(until, stage.until)
-        if (a >= b) continue
-        val label = labels.getOrNull(stage.code) ?: "Unknown"
-        totals[label] = (totals[label] ?: 0L) + Duration.between(a, b).toMillis()
-        cursor = b
-    }
-    val detail = totals.entries.joinToString(" · ") { (name, ms) -> "$name ${ms / 60000}m" }
-        .ifEmpty { "Stages unavailable" }
-    val clipped = if (from != start || until != end) "Window clipped · " else ""
-    return Point(minOf(until, week.end.minusNanos(1)), Duration.between(from, until).toMillis() / 60000.0,
-        clipped + detail)
-}
-
 // Cache only the dashboard projection. Every completed type replaces all seven slots,
 // including empty slots. Unfinished types retain their previous snapshot.
-class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 1) {
+class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE days(metric TEXT, slot INTEGER, measured INTEGER, amount REAL, detail TEXT, firstDay TEXT, zone TEXT, imported INTEGER, PRIMARY KEY(metric,slot))")
         db.execSQL("CREATE TABLE results(metric TEXT PRIMARY KEY, state TEXT)")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion == 1) {
+            db.execSQL("UPDATE days SET metric='LEGACY_SLEEP' WHERE metric='SLEEP'")
+            db.execSQL("UPDATE results SET metric='LEGACY_SLEEP', state='LEGACY' WHERE metric='SLEEP'")
+        }
+    }
 
-    fun replace(series: Map<Metric, Series>, states: Map<Metric, String>) {
+    fun replace(series: Map<Tile, Series>, states: Map<Tile, String>) {
         val db = writableDatabase
         db.transaction {
+            if (Tile.MAIN_SPAN_V2 in series) {
+                delete("days", "metric='LEGACY_SLEEP'", null)
+                delete("results", "metric='LEGACY_SLEEP'", null)
+            }
             for ((metric, snapshot) in series) {
                 require(snapshot.days.size == 7)
                 snapshot.days.forEachIndexed { slot, p ->
                     db.execSQL("INSERT OR REPLACE INTO days VALUES(?,?,?,?,?,?,?,?)",
-                        arrayOf<Any?>(metric.name, slot, p?.at?.toEpochMilli(), p?.value, p?.detail,
+                        arrayOf<Any?>(metric.name, slot, p?.at?.toEpochMilli(), p?.takeUnless { it.missing }?.value, p?.detail,
                             snapshot.first.toString(), snapshot.zone, snapshot.imported.toEpochMilli()))
                 }
             }
@@ -90,8 +77,8 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
         }
     }
 
-    fun load(): Map<Metric, Pair<Series?, String>> {
-        val result = mutableMapOf<Metric, Pair<Series?, String>>()
+    fun load(): Map<Tile, Pair<Series?, String>> {
+        val result = mutableMapOf<Tile, Pair<Series?, String>>()
         readableDatabase.rawQuery("SELECT metric,state FROM results", null).use { rows ->
             while (rows.moveToNext()) {
                 val key = rows.getString(0)
@@ -99,11 +86,11 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
                 var series: Series? = null
                 readableDatabase.rawQuery("SELECT measured,amount,detail,firstDay,zone,imported FROM days WHERE metric=? ORDER BY slot", arrayOf(key)).use { c ->
                     while (c.moveToNext()) {
-                        points.add(if (c.isNull(0)) null else Point(Instant.ofEpochMilli(c.getLong(0)), c.getDouble(1), c.getString(2)))
+                        points.add(if (c.isNull(0)) null else Point(Instant.ofEpochMilli(c.getLong(0)), c.getDouble(1), c.getString(2), c.isNull(1)))
                         series = Series(points, LocalDate.parse(c.getString(3)), c.getString(4), Instant.ofEpochMilli(c.getLong(5)))
                     }
                 }
-                result[Metric.valueOf(key)] = series to rows.getString(1)
+                result[Tile.valueOf(key)] = series to rows.getString(1)
             }
         }
         return result

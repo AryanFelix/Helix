@@ -1,10 +1,12 @@
-# Helix · Phase 1B
+# Helix · Phase 1C
 
-**Refresh history → approve reads if asked → wait → view dashboard**
+**Sync Zepp → Refresh history → View dashboard → Share history report (.txt)**
 
-Sync Zepp first. Leave Helix visible during refresh. The seven local dates include today so far. Cards show the latest available reading, its age, the last successful import and daily trends. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
+Approve Android reads if asked. Leave Helix visible during refresh. The seven local dates include today so far. Cards show the latest available reading, its age, the last successful import and daily trends. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
 
-Helix stores daily health summaries and timing in a private, backup-excluded SQLite cache. **Clear local dashboard data** removes that cache without changing Health Connect or Zepp. Technical reports stay separate. A failed metric retains its previous snapshot. An empty successful refresh removes old entries.
+Helix stores daily health summaries, selected sleep windows, stage durations and session HRV medians in a private, backup-excluded SQLite cache. **Clear local dashboard data** removes that cache without changing Health Connect or Zepp. Technical reports stay separate. A failed metric retains its previous snapshot. An empty successful refresh removes old entries.
+
+The dashboard separates latest HRV from the [Helix main-session median](docs/sleep.md). Session span and recorded sleep are different. Missing staging or observations can leave a summary unavailable. Automatic checks compare projections with cache readback and repeated inputs when available. Share only the technical report privately.
 
 ## Install on Samsung without building
 

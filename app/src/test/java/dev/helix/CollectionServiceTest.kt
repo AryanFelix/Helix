@@ -118,7 +118,7 @@ class CollectionServiceTest {
         val source = Candidates(week)
         val at = week.start
         source.put(ZEPP, "fake", at, listOf(Point(at, 101.0)))
-        val key = Metric.HRV
+        val key = Tile.HRV
         fun sync() = DashboardDb(app).use { db ->
             db.replace(mapOf(key to source.series()), mapOf(key to "COMPLETE"))
         }
@@ -131,6 +131,41 @@ class CollectionServiceTest {
             assertEquals("TIMEOUT", status)
             assertEquals(103.0, old!!.days.filterNotNull().single().value, 0.0)
             db.replace(mapOf(key to Candidates(week).series()), mapOf(key to "COMPLETE"))
+            assertTrue(db.load().getValue(key).first!!.days.all { it == null })
+            db.clear()
+            assertTrue(db.load().isEmpty())
+        }
+    }
+
+    @Test fun migrationKeepsLatestHrvSeparateAndPartialRefreshKeepsPriorMedian() {
+        app.openOrCreateDatabase("dashboard.db", 0, null).use { db ->
+            db.execSQL("CREATE TABLE days(metric TEXT, slot INTEGER, measured INTEGER, amount REAL, detail TEXT, firstDay TEXT, zone TEXT, imported INTEGER, PRIMARY KEY(metric,slot))")
+            db.execSQL("CREATE TABLE results(metric TEXT PRIMARY KEY, state TEXT)")
+            for (name in listOf("HRV", "SLEEP")) {
+                db.execSQL("INSERT INTO results VALUES(?, 'COMPLETE')", arrayOf(name))
+                repeat(7) { db.execSQL("INSERT INTO days VALUES(?,?,1000,75,'','1970-01-01','UTC',2000)", arrayOf<Any>(name, it)) }
+            }
+            db.version = 1
+        }
+        val key = Tile.SESSION_HRV_V2
+        DashboardDb(app).use { db ->
+            val before = db.load()
+            assertFalse(key in before)
+            assertEquals("LEGACY", before.getValue(Tile.LEGACY_SLEEP).second)
+            assertEquals(75.0, before.getValue(Tile.HRV).first!!.days.last()!!.value, 0.0)
+            val t = java.time.Instant.ofEpochMilli(1000)
+            val week = Week(t.plusSeconds(600), java.time.ZoneOffset.UTC)
+            val data = SleepInputs(week)
+            data.sleep("s", t, Night(t, t.plusSeconds(300), emptyList(), false))
+            data.hrv("a", t, Point(t, 35.0))
+            val values = data.derive(true, true)
+            repeat(2) { db.replace(values, values.mapValues { "COMPLETE" }) }
+            assertFalse(Tile.LEGACY_SLEEP in db.load())
+            db.replace(data.derive(true, false), mapOf(key to "TIMEOUT"))
+            val (old, state) = db.load().getValue(key)
+            assertEquals("TIMEOUT", state)
+            assertEquals(35.0, old!!.days.last()!!.value, 0.0)
+            db.replace(SleepInputs(week).derive(true, true), mapOf(key to "COMPLETE"))
             assertTrue(db.load().getValue(key).first!!.days.all { it == null })
             db.clear()
             assertTrue(db.load().isEmpty())

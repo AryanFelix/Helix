@@ -156,7 +156,7 @@ private fun Diagnostic(app: HelixApp, notificationsEnabled: Boolean, start: () -
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text("Health Connect · history", style = type.titleMedium)
-                        Text("Zepp sync determines freshness. Seven days of health summaries are saved privately. Keep Helix visible while refreshing.")
+                        Text("Zepp sync determines freshness. Seven days of summaries including sleep windows and session HRV are saved privately. Keep Helix visible while refreshing.")
                         if (history.message.isNotEmpty()) Text(history.message)
                         if (history.busy) OutlinedButton(history::cancel) { Text("Cancel check") }
                         else {

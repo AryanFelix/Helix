@@ -26,16 +26,17 @@ class DashboardTest {
 
     @Test fun sleepClipsWindowAndDoesNotDoubleCountStages() {
         val t = week.start
-        val sleep = sleepPoint(week, t.minusSeconds(3600), t.plusSeconds(3600), listOf(
+        val sleep = clip(week, t.minusSeconds(3600), t.plusSeconds(3600), listOf(
             Stage(t.minusSeconds(60), t.plusSeconds(2400), 4),
             Stage(t.plusSeconds(1800), t.plusSeconds(3600), 5)))!!
-        assertEquals(60.0, sleep.value, 0.0)
-        assertEquals("Window clipped · Deep 20m · Light 40m", sleep.detail)
-        assertNull(sleepPoint(week, t.minusSeconds(60), t, emptyList()))
+        assertEquals(60.0, sleep.span / 60000.0, 0.0)
+        assertTrue(sleep.clipped)
+        assertEquals(60000L * 60, breakdown(sleep).asleep)
+        assertNull(clip(week, t.minusSeconds(60), t, emptyList()))
         val midnight = week.midnight(5)
-        val overnight = sleepPoint(week, midnight.minusSeconds(3600), midnight.plusSeconds(3600), emptyList())!!
-        assertEquals(5, week.day(overnight.at))
-        assertEquals(120.0, overnight.value, 0.0)
+        val overnight = clip(week, midnight.minusSeconds(3600), midnight.plusSeconds(3600), emptyList())!!
+        assertEquals(5, week.day(overnight.end))
+        assertEquals(120.0, overnight.span / 60000.0, 0.0)
     }
 
     @Test fun stepsUseOnlyProviderTotalForOverlappingRecordsAndLocalMidnights() = runBlocking {

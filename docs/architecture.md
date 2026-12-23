@@ -37,3 +37,7 @@ After demonstrated history coverage, design opt-in local retention and deletion,
 ## Phase 1B · Local projection supersedes the audit-only boundary
 
 Read-only Health Connect remains the source of truth. Store only daily dashboard summaries in app-private SQLite, excluded from cloud backup and device transfer. Live samples remain transient. Keep import and Bluetooth reports independent and sanitized. The [refresh contract](history.md) documents replacement, aggregation, writer filtering and safety bounds. Defer scoring, background Health Connect access and additional writers.
+
+## Phase 1C · Derived metrics
+
+The importer separates source Metric outcomes from versioned dashboard Tile projections. Assemble complete, deduplicated observations in memory before projecting [sleep and HRV](sleep.md). Never combine cached observations with fresh data. No change to BLE ownership, upstream permissions or share scope.
