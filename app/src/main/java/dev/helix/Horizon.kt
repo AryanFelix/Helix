@@ -15,17 +15,18 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import java.time.*
 import java.time.format.DateTimeFormatter
-import kotlin.math.sin
+import androidx.compose.foundation.shape.RoundedCornerShape
 
-val ice = Color(0xff8fc6ff)
-val lilac = Color(0xffc1a4ff)
-val flame = Color(0xffff816e)
-val lime = Color(0xffd3f972)
-val muted = Color(0xffabb3be)
-val numerals = FontFamily(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD))
+val ice = Color(0xff7ba1bb)
+val lilac = Color(0xff00f19f)
+val flame = Color(0xffffbb55)
+val lime = Color(0xff00f19f)
+val muted = Color(0xffa0adbf)
 
 fun Tile.tone() = when (this) {
-    Tile.STEPS -> lime
+    Tile.STEPS, Tile.DISTANCE -> Color(0xff37b3ff)
+    Tile.ACTIVE_CALORIES -> flame
+    Tile.EXERCISE -> lilac
     Tile.HRV, Tile.SESSION_HRV_V2 -> lilac
     Tile.HEART_RATE, Tile.RESTING_HEART_RATE -> flame
     else -> ice
@@ -51,7 +52,14 @@ enum class Glyph { SLEEP, PULSE, HEART, STEPS, HOME, TRENDS, SETTINGS, REFRESH, 
                 Glyph.REFRESH -> {drawArc(c,0f,310f,false,Offset(4f,4f),Size(16f,16f),style=Stroke(2f));stroke(12,7,18,7,18,1)}
                 Glyph.NEXT -> stroke(9,6,15,12,9,18)
                 Glyph.BACK -> stroke(16,5,9,12,16,19)
-                Glyph.MARK -> {stroke(1,20,9,4,13,4,5,20); stroke(11,20,19,4,23,4,15,20);stroke(6,12,18,12)}
+                Glyph.MARK -> {
+                    val mark = Path().apply {
+                        moveTo(6f,3f); lineTo(6f,6f); cubicTo(6f,9f,9f,10f,9f,12f); cubicTo(9f,14f,6f,15f,6f,18f); lineTo(6f,21f)
+                        moveTo(18f,3f); lineTo(18f,6f); cubicTo(18f,9f,15f,10f,15f,12f); cubicTo(15f,14f,18f,15f,18f,18f); lineTo(18f,21f)
+                        moveTo(9f,12f); lineTo(15f,12f)
+                    }
+                    drawPath(mark, c, style = Stroke(3f, cap = StrokeCap.Butt, join = StrokeJoin.Round))
+                }
             }
         }
     }
@@ -60,8 +68,8 @@ enum class Glyph { SLEEP, PULSE, HEART, STEPS, HOME, TRENDS, SETTINGS, REFRESH, 
 @Composable
 fun Masthead(last: Instant?, now: Instant, busy: Boolean, refresh: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        GlyphIcon(Glyph.MARK, lime)
-        Text("HELIX", Modifier.padding(start = 8.dp), fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+        GlyphIcon(Glyph.MARK)
+        Text("HELIX", Modifier.padding(start = 8.dp), fontFamily = numerals, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             if (last != null) Text("Imported ${age(last, now)}", color = muted, style = MaterialTheme.typography.bodySmall)
@@ -72,35 +80,14 @@ fun Masthead(last: Instant?, now: Instant, busy: Boolean, refresh: () -> Unit) {
     }
 }
 
-// Decorative folded ribbon. The shape is independent of all health samples.
 @Composable
-private fun Ribbon(color: Color) {
-    Spacer(Modifier.fillMaxWidth().height(112.dp).drawWithCache {
-        val paths = List(42) { j ->
-            Path().apply {
-                for (i in 0..160) {
-                    val t = i / 160f
-                    val y = 11 + 26*t + (.2f + .8f*t)*sin(t*6f + j*.041f)*37 + j*1.35f
-                    if (i == 0) moveTo(0f, y.dp.toPx()) else lineTo(t*size.width, y.dp.toPx())
-                }
-            }
-        }
-        onDrawBehind {
-            paths.forEachIndexed { j, path ->
-                drawPath(path, color.copy(alpha = .1f + .45f*j/42), style = Stroke(.65.dp.toPx()))
-            }
-        }
-    })
-}
-
-@Composable
-private fun Sparkline(tile: Tile, series: Series) {
+private fun Sparkline(tile: Tile, series: Series, large: Boolean = false) {
     val tone = tile.tone()
-    val bars = tile in setOf(Tile.ASLEEP_V2, Tile.STEPS, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP)
+    val bars = tile in dailyTiles || tile in setOf(Tile.ASLEEP_V2, Tile.STEPS, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP)
     val readings = series.weekDays().map { it.reading?.value }
     val low = if (bars) 0.0 else readings.filterNotNull().minOrNull() ?: return
     val high = readings.filterNotNull().maxOrNull() ?: return
-    Canvas(Modifier.width(80.dp).height(32.dp)) {
+    Canvas(if (large) Modifier.fillMaxWidth().height(44.dp) else Modifier.width(80.dp).height(32.dp)) {
         val gap = size.width / readings.size
         var previous: Offset? = null
         readings.forEachIndexed { i, value ->
@@ -126,7 +113,7 @@ private fun Sparkline(tile: Tile, series: Series) {
 @Composable
 fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series: Series, open: (Tile) -> Unit) {
     val glyph = when (tile) {
-        Tile.STEPS -> Glyph.STEPS
+        Tile.STEPS, Tile.DISTANCE -> Glyph.STEPS
         Tile.ASLEEP_V2, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP -> Glyph.SLEEP
         Tile.RESTING_HEART_RATE, Tile.HEART_RATE -> Glyph.HEART
         else -> Glyph.PULSE
@@ -138,7 +125,7 @@ fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series
             GlyphIcon(glyph, tile.tone())
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(title.uppercase(), style = MaterialTheme.typography.labelLarge)
                 Text(subtitle, color = muted, style = MaterialTheme.typography.bodySmall)
                 if (!roomy) Text(point.display(tile), fontFamily = numerals, fontSize = 24.sp)
             }
@@ -153,52 +140,81 @@ fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series
 }
 
 @Composable
-fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
+fun HorizonHome(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (Tile) -> Unit) {
     val zone = ZoneId.systemDefault()
     val model = data.horizon(now, zone)
     val sleep = model.focus == Focus.SLEEP
     val recap = model.focus == Focus.RECAP
     val main = model.session
     val spans = main?.reading
-    val hero = if (!sleep) Tile.STEPS else if (model.asleep != null) Tile.ASLEEP_V2 else Tile.MAIN_SPAN_V2
-    val value = if (!sleep) model.steps else model.asleep ?: spans
+    val movement = dailyTiles.associateWith { tile ->
+        data[tile]?.takeIf { it.second == "COMPLETE" }?.first?.today(now, zone)
+    }.filterValues { it != null }
+    val lead = if (Tile.STEPS in movement) Tile.STEPS else movement.keys.firstOrNull() ?: Tile.STEPS
+    val hero = if (!sleep) lead else if (model.asleep != null) Tile.ASLEEP_V2 else Tile.MAIN_SPAN_V2
+    val value = if (!sleep) movement[lead] ?: model.steps else model.asleep ?: spans
     val date = if (sleep) main?.date else now.atZone(zone).toLocalDate()
-    val dateLabel = date?.format(DateTimeFormatter.ofPattern("EEE d MMM"))?.uppercase()
-    val label = when (model.focus) {
-        Focus.SLEEP -> "MAIN SLEEP"
-        Focus.MOVEMENT -> "STEPS TODAY"
-        Focus.RECAP -> "EVENING RECAP"
-    }
-    val color = if (sleep) ice else if (recap) lilac else lime
+    val color = if (sleep) ice else Color(0xff37b3ff)
     val stamp = data[hero]?.first?.imported
-    Column(Modifier.fillMaxWidth().clickable(enabled = value != null) { open(hero) }.padding(horizontal = 20.dp)) {
-        Text(listOfNotNull(label, dateLabel).joinToString("   /   "), color = color,
-            style = MaterialTheme.typography.labelMedium, letterSpacing = 1.4.sp)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(Modifier.fillMaxWidth().clickable(enabled = value != null) { open(hero) },
+            color = Color(0xff161a1e), shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = .08f))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (sleep) "MAIN SLEEP" else if (hero == Tile.STEPS) "MOVEMENT TODAY" else titles.getValue(hero).uppercase(),
+                Modifier.weight(1f), color = color, style = MaterialTheme.typography.titleMedium)
+            Text(date?.format(DateTimeFormatter.ofPattern("d MMM")) ?: "", color = muted, style = MaterialTheme.typography.bodySmall)
+        }
         if (value != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(value.display(hero), Modifier.weight(1f), fontFamily = numerals,
-                    fontSize = 72.sp, letterSpacing = (-2).sp)
+                    fontSize = if (hero in activityTiles || LocalDensity.current.fontScale > 1.2f) 42.sp else 56.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp)
                 GlyphIcon(Glyph.NEXT, color)
             }
             Text(when {
                 sleep && model.asleep != null -> "Recorded asleep  ·  ${spans.display(Tile.MAIN_SPAN_V2)} span"
                 sleep -> "Session span  ·  time asleep unavailable"
-                else -> "Steps so far  ·  imported ${stamp?.let { age(it, now) }}"
+                hero == Tile.ACTIVE_CALORIES -> "Active energy so far · $energyLabel · imported ${stamp?.let { age(it, now) }}"
+                hero == Tile.STEPS -> "Steps so far  ·  imported ${stamp?.let { age(it, now) }}"
+                else -> "${titles[hero]} so far · imported ${stamp?.let { age(it, now) }}"
             })
             if (recap && model.yesterday != null)
-                Text("Yesterday  ·  ${model.yesterday.display(Tile.STEPS)} steps recorded", color = muted)
+                Text("Yesterday · full day  ·  ${model.yesterday.display(Tile.STEPS)} steps recorded", color = muted)
             if (data[hero]?.second != "COMPLETE") Text("Earlier import · refresh to update", color = MaterialTheme.colorScheme.error)
         } else {
             Text(if (sleep) "Sleep data unavailable" else "Today’s steps unavailable", style = MaterialTheme.typography.headlineMedium)
             Text(if (data[hero]?.second == "COMPLETE" || hero !in data) "Sync Zepp and refresh history."
                 else data.availability(hero).cause.label)
         }
+        if (value != null) data[hero]?.first?.let { series ->
+            Spacer(Modifier.height(8.dp))
+            Text("Seven days · tap to explore", color = muted, style = MaterialTheme.typography.labelSmall)
+            Sparkline(hero, series, large = true)
+        }
+        }
+        }
     }
-    Ribbon(color)
-    Column(Modifier.padding(horizontal = 20.dp)) {
+    if (!sleep) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            for ((tile, point) in movement) {
+                if (tile == lead) continue
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open(tile) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (tile == Tile.ACTIVE_CALORIES) "Active energy\n$energyLabel" else titles.getValue(tile), Modifier.weight(1f), color = muted)
+                    Spacer(Modifier.width(12.dp))
+                    Text(point.display(tile), Modifier.weight(1.3f), color = tile.tone(),
+                        fontFamily = numerals, fontSize = 21.sp)
+                    GlyphIcon(Glyph.NEXT, muted)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Column(Modifier.padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Overview", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("ZEPP   /   7 DAYS", style = MaterialTheme.typography.labelSmall, color = muted, letterSpacing = 1.sp)
+            Text("YOUR SIGNALS", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            Text("ZEPP", style = MaterialTheme.typography.labelSmall, color = muted, letterSpacing = 1.sp)
         }
         fun note(tile: Tile, normal: String) = if (data[tile]?.second == "COMPLETE") normal else "Earlier data · see Trends"
         if (!sleep && spans != null) {
@@ -220,6 +236,7 @@ fun HorizonHome(data: Snapshots, now: Instant, open: (Tile) -> Unit) {
             val series = data.getValue(Tile.STEPS).first!!
             SignalRow(Tile.STEPS, "Steps today", note(Tile.STEPS, "Imported ${age(series.imported, now)}"), model.steps, series, open)
         }
-        if (data.selectableMetrics().isEmpty()) Text("Refresh history to see your available metrics.", color = muted)
+        if (data.selectableMetrics().isEmpty() && data.isNotEmpty())
+            Text("See Trends for missing metrics and access details.", color = muted)
     }
 }

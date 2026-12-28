@@ -1,5 +1,7 @@
 # Galaxy S25 Plus · Private phone test
 
+For temporary 2.4 testing follow the [PHONE-TEST installation guide](../README.md#temporary-samsung-test--24). Skip the protected installation steps below. Runner signatures may change between builds. Android cannot install UNSIGNED-INSPECTION.
+
 **Open Helix → Refresh if needed → View summaries and trends**
 
 Try switching tabs and rotating with live collection running. Horizon uses a charcoal theme. Check larger text, a missing date in Trends and today’s step label after midnight. Inspect values privately.
@@ -34,6 +36,10 @@ Samsung sleeping-app policies, radio loss and Android process termination can in
 
 ## Activity evidence and update continuity
 
+Optional active energy source — after Refresh history, open Trends and choose one writer, then refresh on Home. Switching clears only cached energy. Other metrics stay on Zepp. Do not share writer names or screenshots.
+
+Explore **Trends → Workouts → Show details** and the separate active energy and distance dates when available. Confirm local dates around midnight, gaps and partial labels. Private results can establish export coverage for that window only. No readings or screenshots are needed.
+
 **Sync Zepp → Refresh history → choose read permissions → Diagnostics → Share history report (.txt)**. No manual transcription. Keep Helix visible during refresh. The current session shows coverage in Diagnostics. After reopening, the last saved report remains shareable. Check exercise, active calories and distance independently. A denied or capped read cannot establish absence. A complete empty temperature read leaves hardware and export coverage unresolved.
 
 For a protected update, install a higher version with the same verified certificate over the first protected build. Open Helix before refreshing and verify the local dashboard and prior reports remain accessible. Record only success or failure privately. Never post readings, reports or screenshots. A runner-to-owner reinstall cannot demonstrate preservation.
@@ -45,3 +51,7 @@ Sync Zepp normally. **Refresh history → approve reads if asked → view dashbo
 In Diagnostics use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. Leave Zepp paired.
 
 Refresh twice with Helix still open to exercise the comparison. No manual transcription is needed. Check that the selected session, stage coverage, window and observation count make sense privately. A changed upstream record or clipped window can make repeat comparison unavailable. Share the technical file only.
+
+## Everyday flow
+
+Open Helix after granting history access once. A stale cache updates automatically while the app remains visible. Manual refresh still works. After a successful strap subscription, Stop and reopen Helix. Start should find the remembered strap. If its address changed or it is unavailable, selection remains possible. Forget saved strap in Diagnostics clears the private hint. Temporary APK reinstalls erase app memory. These changes await physical phone validation. No manual transcription is required.

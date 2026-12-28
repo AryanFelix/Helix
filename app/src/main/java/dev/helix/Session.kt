@@ -29,6 +29,10 @@ class Session(
 ) {
     private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
     private val main = Handler(Looper.getMainLooper())
+    private val remembered = RememberedStrap(context)
+    private var preferredAddress: String? = null
+    var memoryFailed by mutableStateOf(false)
+        private set
     private var scan: ScanCallback? = null
     private var gatt: BluetoothGatt? = null
     private var retries = 0
@@ -81,7 +85,8 @@ class Session(
                 ?: return@guarded stop("Turn on Bluetooth on a BLE-capable phone.", EndReason.BLUETOOTH_UNAVAILABLE)
             active = true
             diagnostic?.event(DiagnosticEvent.SCAN_STARTED, elapsedRealtime())
-            status = "Scanning nearby devices for 15 seconds…"
+            preferredAddress = remembered.address()
+            status = if (preferredAddress != null) "Looking for your saved strap…" else "Scanning nearby devices for 15 seconds…"
             val callback = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, result: ScanResult) {
                     if (scan !== this) return
@@ -90,6 +95,7 @@ class Session(
                     val entry = Candidate(result.device, name + " · " + result.rssi + " dBm")
                     val index = choices.indexOfFirst { it.device == entry.device }
                     if (index < 0) choices.add(entry) else choices[index] = entry
+                    if (preferredAddress != null && result.device.address == preferredAddress) select(entry)
                 }
 
                 override fun onScanFailed(errorCode: Int) {
@@ -105,8 +111,8 @@ class Session(
             main.postDelayed({
                 endScan()
                 diagnostic?.event(DiagnosticEvent.SCAN_FINISHED, elapsedRealtime())
-                if (choices.isEmpty()) stop("Scan timed out. Check Heart Rate Push.", EndReason.SCAN_TIMEOUT)
-                else status = "Scan ended. Select your strap or stop."
+                if (choices.isEmpty()) stop(if (preferredAddress != null) "Saved strap not found. Check Heart Rate Push and try again." else "Scan timed out. Check Heart Rate Push.", EndReason.SCAN_TIMEOUT)
+                else status = if (preferredAddress != null) "Saved strap not found. Choose your strap below or try again." else "Scan ended. Select your strap or stop."
             }, 15_000)
         }
     }
@@ -221,6 +227,8 @@ class Session(
             diagnostic?.event(DiagnosticEvent.SUBSCRIPTION_RESULT, elapsedRealtime(), code)
             if (code != BluetoothGatt.GATT_SUCCESS) return@dispatch stop("Subscription failed.", EndReason.SUBSCRIPTION_FAILED)
             main.removeCallbacksAndMessages(setupTimer)
+            memoryFailed = !remembered.save(g.device.address)
+            if (!memoryFailed) (context.applicationContext as? HelixApp)?.strapRemembered = true
             streaming = true
             diagnostic?.subscribed(elapsedRealtime())
             checkpoint()

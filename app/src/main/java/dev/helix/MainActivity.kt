@@ -79,10 +79,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumeCount++
         updateNotifications()
+        history.foreground(true)
     }
 
     override fun onStop() {
-        history.cancel()
+        history.foreground(false)
         app.visibility(false)
         super.onStop()
     }

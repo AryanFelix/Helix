@@ -15,6 +15,17 @@ class HelixApp : Application() {
     val reports by lazy {
         ReportDelivery(ReportJournal(filesDir), Executors.newSingleThreadExecutor(), mainExecutor)
     }
+    var strapRemembered by mutableStateOf(false)
+        internal set
+    override fun onCreate() {
+        super.onCreate()
+        strapRemembered = RememberedStrap(this).address() != null
+    }
+    fun forgetStrap() {
+        RememberedStrap(this).forget()
+        strapRemembered = RememberedStrap(this).address() != null
+        status = if (strapRemembered) "Could not forget strap. Check storage." else "Choose your strap on the next Start."
+    }
     var session by mutableStateOf<Session?>(null)
     var starting by mutableStateOf(false)
     var status by mutableStateOf("Ready")

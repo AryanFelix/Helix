@@ -1,0 +1,36 @@
+# Helix
+
+> Independent local-first Android companion for the Amazfit Helio Strap. Kotlin and Jetpack Compose interface for live Bluetooth heart rate, seven-day Health Connect history, sleep, HRV and movement trends.
+
+Repository: https://github.com/AryanFelix/Helix
+Application ID: dev.helix
+Application version: 2.4
+Minimum Android: 13 / API 33
+
+Zepp remains paired and supplies the current upstream historical path. Live collection uses the standard Bluetooth LE Heart Rate service. Historical HRV uses provider RMSSD observations, not BPM-derived intervals. The default history writer is Zepp. Active energy alone permits explicit selection of another writer. Writer identity does not establish wearable identity.
+
+## Canonical documentation
+
+- [Overview, screenshots and installation](https://github.com/AryanFelix/Helix/blob/main/README.md)
+- [Changelog](https://github.com/AryanFelix/Helix/blob/main/CHANGELOG.md)
+- [Current implementation status and evidence](https://github.com/AryanFelix/Helix/blob/main/docs/status.md)
+- [Capability matrix and source research](https://github.com/AryanFelix/Helix/blob/main/docs/research.md)
+- [History, privacy and data definitions](https://github.com/AryanFelix/Helix/blob/main/docs/history.md)
+- [Sleep and HRV calculations](https://github.com/AryanFelix/Helix/blob/main/docs/sleep.md)
+- [Activity calculations and writer selection](https://github.com/AryanFelix/Helix/blob/main/docs/activity.md)
+- [Architecture](https://github.com/AryanFelix/Helix/blob/main/docs/architecture.md)
+- [Signing and temporary test builds](https://github.com/AryanFelix/Helix/blob/main/docs/signing.md)
+- [Design system](https://github.com/AryanFelix/Helix/blob/main/DESIGN.md)
+- [Development instructions](https://github.com/AryanFelix/Helix/blob/main/AGENTS.md)
+
+## Evidence boundaries
+
+Earlier phone reports demonstrated live heart rate, background receipts and several Zepp historical types. A distance query completed with aggregate checks matching. Exercise and temperature completed empty. Other writers supplied active-calorie records. Counts do not establish health values, displayed accuracy or the originating wearable.
+
+Automatic refresh, remembered-device matching, selected calorie totals and the latest UI have synthetic verification and await new phone evidence. Committed screenshots use synthetic records. Personal ranges are descriptive. No recovery, readiness, strain or BioCharge score is implemented.
+
+## Delivery and privacy
+
+Permanent signing is deferred. Temporary debug APK certificates may change. Merging implementation code is distinct from publishing a protected release. Details and current download paths are in the signing guide.
+
+The app has no Internet permission, analytics, accounts or backend. Private local storage is excluded from backups. Shared reports contain technical outcomes and anonymous counts, excluding health values, identifiers, exact timestamps and source package names. A project-wide code licence is not yet declared. Font licences are included with the source.

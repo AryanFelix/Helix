@@ -12,7 +12,7 @@ class ActivityAuditTest {
     private val grants = setOf(Metric.EXERCISE, Metric.ACTIVE_CALORIES, Metric.DISTANCE)
     private fun result(metric: Metric) = audit.rows.getValue(metric).summary()
 
-    @Test fun sdkReadMappingsAndNoNewDashboardTiles() {
+    @Test fun sdkReadMappingsAndDashboardStatus() {
         val client = HistoryClient()
         assertEquals(mapOf(
             Metric.EXERCISE to "android.permission.health.READ_EXERCISE",
@@ -21,7 +21,7 @@ class ActivityAuditTest {
         ), client.permissions.filterKeys { it in grants })
         assertEquals(11, client.permissions.size)
         val statuses = Metric.entries.associateWith { "COMPLETE" }
-        assertEquals(project(client, statuses - grants), project(client, statuses))
+        assertTrue(activityTiles.all { project(client, statuses).status[it] == "COMPLETE" })
     }
 
     @Test fun exactWriterAndHalfOpenLocalDatesOnly() {

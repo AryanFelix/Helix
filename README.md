@@ -1,52 +1,121 @@
-# Helix · Android companion 2.3
+# Helix — Android companion for the Amazfit Helio Strap
 
-[Horizon through the day](design/horizon.png) · [Metric and device roadmap](docs/zepp.md) · [Protected signing setup](docs/signing.md)
+**The Amazfit Helio Strap is awesome. The Zepp app’s interface? For my everyday use, it sucks.**
 
-Horizon shows available metrics in Trends. Open **Why are some metrics missing?** for empty results, permission issues and refresh failures. Older data stays dated.
+Helix is my attempt to give that hardware the interface I actually want to open. It is an independent, local-first Android companion with a performance-focused dashboard, sleep and HRV trends, Health Connect history and optional live Bluetooth heart rate. Built with Kotlin and Jetpack Compose.
 
-**Open Helix → Refresh if needed → View summaries and trends**
+Zepp still does important work here. Keep it installed and keep your strap paired. Helix currently relies on Zepp’s upstream history exports and Heart Rate Push. It does not replace every device control or proprietary Zepp metric.
 
-- **Home** follows local time. Before noon, Horizon leads with the latest dated main sleep. From noon it leads with today’s Zepp steps so far. From 18:00 the recap adds yesterday’s recorded steps if both dates are available in the same import. The comparison is a partial day against a prior day. It does not estimate exertion. Tap the headline or any metric row to open the seven-day detail. Scroll down for optional live heart rate. Sync Zepp before **Refresh history**, approve reads if asked and keep Helix visible while refreshing.
-- **Trends** lets you select a metric and tap a day in its seven-day window. The overview uses bars for totals and durations and lines for readings. Each detail dot represents one available summary. A dash means unavailable. Read **How is this calculated?** for the definition. A previous snapshot retains its original dates and import age.
-- **Diagnostics** shows exercise, active calorie and distance coverage after refresh, permission guidance, refresh outcomes, separate history and Bluetooth report buttons, and the cache deletion control.
+[Install a test APK](#install-a-test-apk) · [Features](#what-helix-does) · [Compatibility](#compatibility-and-device-evidence) · [Changelog](CHANGELOG.md) · [Documentation](#documentation)
 
-Today’s step total covers only the current local date through the last successful step refresh. Refresh after a time zone change. Sleep dates follow the session end in the import zone. A Zepp writer does not establish which wearable produced a record. See [metric definitions and limits](docs/history.md).
+## Screenshots
 
-Helix stores daily health summaries, selected sleep windows, stage durations and session HRV medians in a private, backup-excluded SQLite cache. **Clear local dashboard data** removes that cache without changing Health Connect or Zepp. Technical reports stay separate. A failed metric retains its previous snapshot. An empty successful refresh removes old entries.
+**Morning sleep, afternoon movement and an evening recap.** Horizon changes focus with local time while keeping the dates and freshness of the underlying records visible.
 
-The dashboard separates latest HRV from the [Helix main-session median](docs/sleep.md). Session span and recorded sleep are different. Missing staging or observations can leave a summary unavailable. Automatic checks compare projections with cache readback and repeated inputs when available. Share only the technical report privately.
+![Helix Android dashboard for Amazfit Helio Strap showing morning sleep, afternoon steps and evening movement summaries](design/daily-home.png)
 
-## Activity availability
+**Readable trends and useful diagnostics.** Inspect a day, compare available summaries and share a sanitized technical report without transcribing health readings.
 
-During **Refresh history**, Android asks for read access to exercise, active calories and distance alongside the existing history permissions. Choose individually. Diagnostics and the automatic history report distinguish complete, empty, denied, unsupported, capped and failed reads. These three checks count Zepp-written records and dates only. No workout details, routes, activity amounts or scores enter the dashboard. See [privacy and permissions](docs/history.md).
+![Helix HRV trend with personal range shading, organized Diagnostics page and accessible large-text sleep summary](design/daily-detail.png)
 
-## Install on Samsung without building
+All screenshots are native Jetpack Compose renders with **synthetic data**, produced using Robolectric API 35. They are design previews, not screenshots of someone’s health records. [More previews and the design brief](design/README.md).
 
-After [owner setup](docs/signing.md), sign in to GitHub and open [main runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
+## What Helix does
 
-   - Extract the ZIP with My Files. Expect only `helix.apk` and `helix.apk.sha256`. Compare all 64 SHA-256 digits using a trusted offline tool or run `sha256sum -c helix.apk.sha256` on Linux. Stop on mismatch. Confirm the signing certificate against the owner pin as described in the signing guide.
-   - Open the verified APK, temporarily permit installation from the chosen file app and revoke **Install unknown apps** for that app immediately afterward. Optional ADB alternative on a trusted computer with USB debugging temporarily enabled — `adb install -r helix.apk`.
-   - If an old runner-signed build is installed, the first protected release requires a one-time reinstall. This erases local data. Save needed reports privately first. Keep Zepp paired. For later signature conflicts stop and check the certificate before touching local data.
+| Feature | Current behaviour |
+|---|---|
+| Time-aware Home | Prioritizes the latest main sleep in the morning, available movement from noon and an evening recap. |
+| Seven-day history | Imports permitted Health Connect records into private SQLite storage, with pagination, reconciliation and source attribution. |
+| Sleep and HRV | Keeps session span separate from recorded time asleep. Shows the selected main-session HRV RMSSD median alongside independent latest readings. |
+| Dated trends | Shows actual dates, units, missing days, partial totals and retained older data. Detail includes a weekly average, descriptive personal range and general habit guidance. |
+| Automatic refresh | Checks history on opening once read access is granted. A fresh cache skips the read, with a 15-minute attempt cooldown. Keep Helix visible while importing. |
+| Live heart rate | Uses the standard Bluetooth LE Heart Rate service in a user-started foreground service. Collection can continue while using other apps or locking the phone. |
+| Remembered strap | Saves one verified reconnect hint privately. The next Start looks for that strap, with manual selection if unavailable. |
+| Optional calorie source | Zepp remains the default. Explicitly select another locally discovered active-energy writer in Trends. Other metrics remain Zepp-filtered. |
+| Local ownership | No account, backend, analytics, advertising or Internet permission. Backups are disabled. Clear Helix’s cache without deleting upstream records. |
+| Shareable diagnostics | Stop saves a local Bluetooth report automatically. History refreshes save their own technical reports. Share either deliberately from Diagnostics. |
 
-## Build locally
+**Normal flow — Sync Zepp → Open Helix → View summaries and trends.** Grant Health Connect access once with **Connect history**. Manual refresh remains available. For another calorie writer, use **Trends → Choose source**. Switching clears only the previous energy series and starts a foreground refresh.
 
-Use JDK 17 and an Android SDK with command-line tools. Set ANDROID_HOME to its directory or specify sdk.dir in local.properties. From the repository root, with the SDK licences accepted locally, run
+Live collection stays optional. Enable Heart Rate Push in Zepp, tap **Start** and select the strap on the first connection. After a successful subscription, Helix remembers it for later Starts. Use **Diagnostics → Forget saved strap** to replace it. A changing Bluetooth address can require selecting again.
+
+## Compatibility and device evidence
+
+Helix targets **Android 13 and later (API 33+)** and uses AndroidX Health Connect client 1.1.0. The project’s phone evidence comes from a Samsung Galaxy S25 Plus reported as Android API 37. Automated Android lifecycle and rendering checks use API 35.
+
+| Data path | What has been demonstrated |
+|---|---|
+| Standard Bluetooth heart rate | Earlier phone trials received valid live measurements, including one roughly 33-minute background session. Battery information was available. RR intervals were absent in those samples. |
+| Zepp-written history | Earlier phone imports populated heart rate, resting heart rate, HRV, sleep, steps, SpO₂ and respiration. Internal cache and stage checks matched. |
+| Distance | A complete Zepp query returned 50 records over six dates with aggregate checks matching. This establishes access, not displayed accuracy or wearable provenance. |
+| Active calories | Zepp was empty. An all-writer query found 641 observations from other writers. The optional source picker and selected-source totals still need phone validation. |
+| Exercise sessions | The observed all-writer query completed empty. Helix supports importing sessions when a provider supplies them. |
+| Skin temperature | A permitted query completed empty. Hardware capability and export coverage remain unresolved. |
+
+A writer identifies an application, not necessarily a wearable. Empty results do not prove zero activity or missing hardware. The new automatic refresh, remembered-device flow and redesigned UI await physical-device validation. [Full capability matrix](docs/research.md) · [Current status](docs/status.md).
+
+## Install a test APK
+
+**Helix 2.4 is under development. Permanent signing is deferred.** Temporary debug-signed APKs are available through [successful validation runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Afeature%2Factivity-history+event%3Apush). This channel currently runs on the retained `feature/activity-history` branch. Merging into main does not create a protected release.
+
+1. Sign in to GitHub, open a successful run and download its **PHONE-TEST** artifact within 14 days.
+2. Extract the ZIP. It contains `helix-2.4-debug.apk`, its SHA-256 checksum, `BUILD.txt` and `NOTICE.txt`. Check the checksum with a trusted offline tool. On Linux, use `sha256sum -c helix-2.4-debug.apk.sha256` from the extracted folder.
+3. Open the APK on your phone. Temporarily permit installation from the chosen download or file app, then revoke its **Install unknown apps** permission afterward.
+4. Sync Zepp, open Helix and approve the Health Connect reads you want to use.
+
+Optional ADB installation from a trusted computer uses `adb install -r helix-2.4-debug.apk`.
+
+**Temporary certificates can change between builds.** If Android reports an incompatible signature, uninstalling and reinstalling Helix may be necessary. Uninstalling erases its local cache, reports, source choice and strap memory. Save needed reports privately first and keep Zepp paired. These builds do not fix permanent update continuity.
+
+**UNSIGNED-INSPECTION** is a separate artifact for inspection. Android cannot install its unsigned APK. After owner provisioning, protected main-branch releases use a pinned certificate and increasing version codes. [Signing and update instructions](docs/signing.md) · [Phone runbook](docs/device.md).
+
+## Privacy and calculations
+
+Health values, timestamps, workout details, the selected writer and a verified Bluetooth address stay in private app storage or memory. Reports exclude health readings, device identifiers, raw source packages, exact timestamps, raw packets, credentials and free-text logs. At most ten sanitized reports are retained. Sharing grants temporary read access to the chosen recipient. Personal reports and screenshots never belong in Git, CI or public issues.
+
+Helix uses read-only Health Connect access. It requests no location, routes, write access, extended history or background Health Connect access. Nearby devices permissions support live Bluetooth. Notification permission makes its Stop action convenient. Backups and health-screen screenshots are disabled.
+
+Metric definitions are explicit. Daily steps, distance and active energy remain distinct. Overlapping or boundary-crossing activity records can make totals unavailable. Personal ranges describe recent records and are not clinical normal ranges. Helix does not provide recovery, readiness, BioCharge or strain scores, medical alerts or training prescriptions. It is not a medical device.
+
+[History and privacy](docs/history.md) · [Sleep and HRV definitions](docs/sleep.md) · [Activity calculations](docs/activity.md).
+
+## Build and verify
+
+Use JDK 17 and the Android SDK. Set `ANDROID_HOME` or `sdk.dir` in an untracked `local.properties`, accept SDK licences locally, then run from the repository root.
 
 ```sh
 sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
-The local APK is `app/build/outputs/apk/debug/app-debug.apk`. Follow the [phone test](docs/device.md). Debug builds are for personal testing only. Never publish device output.
+The local APK is `app/build/outputs/apk/debug/app-debug.apk`. Tooling is pinned to Gradle 8.11.1, Android Gradle plugin 8.9.2 and Kotlin 2.1.20, with compile SDK 36 and target SDK 35. The current implementation passed 78 synthetic unit and lifecycle tests. Lint retains the target SDK warning. CI checks each new commit independently. [Contributor instructions](AGENTS.md).
 
-Gradle 8.11.1 (checksum pinned), Android Gradle plugin 8.9.2 and Kotlin/Compose compiler 2.1.20 use Java 17, compile SDK 36 and target SDK 35. API 33+ keeps the value-bearing BLE callbacks and descriptor write API on a single code path. Activity Compose 1.10.1 hosts Material 3 1.3.2. Android handles BLE directly. JUnit 4.13.2 is test-only.
+## Frequently asked questions
 
-## Test and share the result
+### Can Helix replace Zepp for the Amazfit Helio Strap?
 
-Enable Heart Rate Push in Zepp, open Helix, tap Start and select your strap. Once connected, switch apps or lock the phone. Return to Helix and tap **Stop**, or use **Stop and save** in the notification. A plain-text diagnostic report saves automatically. Open **Diagnostics** and tap **Share report (.txt)** and choose the app or chat where you want to send it. No typed checklist, storage permission, folder picker or manual export is needed. Failed attempts also save a report. An interrupted process can leave a clearly marked partial report from its last checkpoint. The latest report remains available after reopening Helix.
+It provides another Android interface for available data. Zepp currently remains necessary for the existing pairing, upstream history synchronization and enabling Heart Rate Push. Device controls stay in Zepp.
 
-Reports contain app/Android API versions, relative elapsed times, technical outcome codes, counts, gaps/retries and whether RR/battery data was available. They exclude health readings, RR values, battery percentages, device names and identifiers, wall-clock times, packets and free-text logs. The reports cannot automatically establish Zepp coexistence or the selected device's identity.
+### Does Helix read live HRV or raw PPG?
 
-Nearby devices access is required for live BLE only. A connected-device foreground service runs during the test. Notification permission is optional and makes the Stop action accessible outside Helix. No location inference, Internet permission, account or analytics. Backups and screenshots are disabled. Stop clears live readings from memory after recording the technical outcomes. Up to ten sanitized .txt reports remain in private app storage, excluded from backups; sharing grants temporary read access to the chosen receiver. Uninstalling Helix removes its local reports, but cannot retract copies already shared. Do not use as a medical monitor.
+Live Bluetooth uses standard heart-rate measurements. Optional RR intervals are parsed only when present. Historical HRV comes from Health Connect RMSSD records. Helix does not derive beat intervals from BPM or expose a raw PPG stream.
 
-[Evidence and capability matrix](docs/research.md) · [Architecture and roadmap](docs/architecture.md) · [Handover](docs/status.md)
+### Why are workouts, calories or temperature missing?
+
+A read grant does not guarantee records. The writer may not have exported that type in the requested window. Diagnostics distinguishes empty, denied, unsupported, failed, capped and retained-data states. Another calorie writer is used only after explicit selection.
+
+### Is Helix a Zepp OS app or an official Amazfit app?
+
+Helix is an independent native Android app. It is not a Zepp OS watch app and is not affiliated with Amazfit, Zepp Health or WHOOP. Its performance-focused visual brief does not reproduce proprietary WHOOP metrics.
+
+## Documentation
+
+- [Changelog](CHANGELOG.md) — user-facing changes by implementation milestone.
+- [Architecture](docs/architecture.md) — collection, storage and synchronization boundaries.
+- [Capability matrix](docs/research.md) — source research, licences and device evidence.
+- [Roadmap](docs/zepp.md) — future metrics and device functionality.
+- [Status and handover](docs/status.md) — verification, limitations and next steps.
+- [Design system](DESIGN.md) — native styling and the supplied aesthetic brief.
+- [Machine-readable project guide](llms.txt) — concise facts and canonical documentation links for retrieval tools.
+
+This is a public development repository. A project-wide source-code licence has not yet been declared. Bundled fonts retain their SIL Open Font License notices.

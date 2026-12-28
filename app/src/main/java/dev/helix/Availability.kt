@@ -2,9 +2,11 @@ package dev.helix
 
 enum class Availability(val label: String) {
     AVAILABLE("Available"),
-    NO_RECORDS("No Zepp readings in these seven days"),
+    WITHHELD("Totals withheld · overlapping or boundary-crossing records"),
+    NO_RECORDS("No readings from this source in these seven days"),
     PERMISSION("Allow read access in Health Connect, then refresh"),
     UNSUPPORTED("This Health Connect feature is unavailable"),
+    UNVERIFIED("Could not verify the source total · sync and refresh"),
     FAILED("Import failed or incomplete · retry on Home"),
     RETAINED("Showing earlier data"),
     UNCHECKED("Refresh on Home to check")
@@ -22,8 +24,13 @@ fun Snapshots.availability(tile: Tile): CoverageState {
     val populated = snapshot?.first?.days?.any { it != null && !it.missing } == true
     val outcome = when (snapshot?.second) {
         null -> Availability.UNCHECKED
-        "COMPLETE" -> if (populated) Availability.AVAILABLE else Availability.NO_RECORDS
+        "COMPLETE" -> when {
+            populated -> Availability.AVAILABLE
+            tile in activityTiles && snapshot.first?.days?.any { it?.missing == true } == true -> Availability.WITHHELD
+            else -> Availability.NO_RECORDS
+        }
         "DENIED", "ACCESS_ERROR", "REVOKED" -> Availability.PERMISSION
+        "UNVERIFIED_TOTAL" -> Availability.UNVERIFIED
         "UNSUPPORTED" -> Availability.UNSUPPORTED
         else -> Availability.FAILED
     }
