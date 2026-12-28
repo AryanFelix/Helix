@@ -19,7 +19,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Build, test and lint
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug 2>&1 | tee "$RUNNER_TEMP/helix-verification.txt"
+      - name: Summarize a verification failure without raw logs
+        if: failure()
+        run: python3 scripts/ci-failure-summary.py
       - name: Enable emulator acceleration
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/phase-0/data-access')
         run: |
