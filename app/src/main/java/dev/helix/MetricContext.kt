@@ -51,7 +51,7 @@ fun metricGuidance(tile: Tile) = when (tile) {
 fun MetricMeaning(series: Series, tile: Tile, selected: Int) {
     val context = series.context(tile, selected)
     HorizontalDivider()
-    Text("Your recent context", style = MaterialTheme.typography.titleMedium)
+    Text("RECENT CONTEXT", style = MaterialTheme.typography.titleMedium)
     context.mean?.let { mean ->
         Text(Point(series.imported, mean).display(tile), style = MaterialTheme.typography.headlineMedium, fontFamily = numerals)
         Text("Average of ${context.days} available daily summaries${if (tile in dailyTiles) " · completed dates only" else ""}",

@@ -36,3 +36,5 @@ Local debug versions 1 and 7 shared this workspace's debug identity. Separately,
 Emulator tooling inspected on 2026-12-23 UTC — [Android Emulator Runner](https://github.com/ReactiveCircus/android-emulator-runner/tree/a421e43855164a8197daf9d8d40fe71c6996bb0d) (Apache-2.0). The unprivileged verification job runs it separately from the deployment environment.
 
 The download check uses [actions/download-artifact v6](https://github.com/actions/download-artifact/tree/018cc2cf5baa6db3ef3c5f8a56943fffe632ef53), MIT, inspected 2026-12-23 UTC. A successful build without the protected deployment and download check is verification only.
+
+Validation downloads refer to the exact uploaded artifact ID. An immediate download failure receives one bounded retry after eight seconds because GitHub can briefly report a newly uploaded artifact as unavailable. The final download and full comparison remain mandatory. Failed verification cannot become a successful validation job.

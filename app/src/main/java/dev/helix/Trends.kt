@@ -112,7 +112,7 @@ private fun WorkoutList(series: Series) {
     val stamp = DateTimeFormatter.ofPattern("EEE d MMM · HH:mm XXX").withZone(zone)
     var page by rememberSaveable { mutableIntStateOf(0) }
     var expanded by rememberSaveable { mutableIntStateOf(-1) }
-    Text("All sessions · Zepp", style = MaterialTheme.typography.titleLarge)
+    Text("SESSIONS · ZEPP", style = MaterialTheme.typography.titleLarge)
     Text("Newest first · elapsed includes pauses", color = muted)
     val start = page * 6
     for (index in start until minOf(start + 6, sessions.size)) {
@@ -141,7 +141,7 @@ fun EnergyPicker(options: List<EnergyChoice>, selected: EnergyChoice, complete: 
                  busy: Boolean, data: Snapshots, select: (EnergyChoice) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(options.size > 1 && data.availability(Tile.ACTIVE_CALORIES).display == Availability.NO_RECORDS) }
     Panel {
-        Text("Active energy source", style = MaterialTheme.typography.titleMedium)
+        Text("ACTIVE ENERGY SOURCE", style = MaterialTheme.typography.titleMedium)
         Text(selected.label, color = flame, style = MaterialTheme.typography.headlineSmall)
         val status = data.availability(Tile.ACTIVE_CALORIES)
         if (status.display != Availability.AVAILABLE) Text(status.explanation)

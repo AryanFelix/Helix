@@ -24,11 +24,11 @@ import kotlinx.coroutines.delay
 @Composable
 fun HelixTheme(content: @Composable () -> Unit) {
     val scheme = darkColorScheme(
-        primary = lime, onPrimary = Color(0xff101216),
-        primaryContainer = Color(0xff353e26), onPrimaryContainer = lime,
-        secondaryContainer = Color(0xff353e26), onSecondaryContainer = lime,
-        background = Color(0xff101216), surface = Color(0xff101216),
-        surfaceContainer = Color(0xff1b1e24), onSurface = Color(0xfff6f7fa),
+        primary = lime, onPrimary = Color(0xff0a0c0e),
+        primaryContainer = Color(0xff12382c), onPrimaryContainer = lime,
+        secondaryContainer = Color(0xff12382c), onSecondaryContainer = lime,
+        background = Color(0xff0a0c0e), surface = Color(0xff0a0c0e),
+        surfaceContainer = Color(0xff161a1e), onSurface = Color.White,
         onSurfaceVariant = muted, outlineVariant = Color(0xff31363e)
     )
     MaterialTheme(colorScheme = scheme, typography = helixTypography, content = content)
@@ -38,9 +38,10 @@ fun HelixTheme(content: @Composable () -> Unit) {
 fun Panel(highlight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = .08f)),
         color = if (highlight) colors.primaryContainer else colors.surfaceContainer,
         contentColor = if (highlight) colors.onPrimaryContainer else colors.onSurface) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
@@ -61,52 +62,48 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, 
         }
     }
     Scaffold(bottomBar = {
-        NavigationBar(containerColor = Color(0xff12171d), tonalElevation = 0.dp) {
+        NavigationBar(containerColor = Color(0xff0a0c0e), tonalElevation = 0.dp) {
             pages.forEachIndexed { i, title ->
                 NavigationBarItem(page == i, { page = i; detail = null }, icon = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         GlyphIcon(listOf(Glyph.HOME, Glyph.TRENDS, Glyph.SETTINGS)[i])
                         Box(Modifier.size(width = 12.dp, height = 2.dp).background(if (page == i) lime else Color.Transparent))
                     }
-                }, label = { Text(title, style = MaterialTheme.typography.labelSmall) },
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color(0xfff6f7fa),
-                        selectedTextColor = Color(0xfff6f7fa), indicatorColor = Color.Transparent,
+                }, label = { Text(title.uppercase(), style = MaterialTheme.typography.labelSmall) },
+                    colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White,
+                        selectedTextColor = Color.White, indicatorColor = Color.Transparent,
                         unselectedIconColor = muted, unselectedTextColor = muted))
             }
         }
     }) { padding ->
         val home = page == 0 && detail == null
-        val backdrop = when (now.atZone(ZoneId.systemDefault()).homeFocus()) {
-            Focus.SLEEP -> Color(0xff162332)
-            Focus.MOVEMENT -> Color(0xff222e1a)
-            Focus.RECAP -> Color(0xff251d32)
-        }
+        val backdrop = Color(0xff283339)
         val background = MaterialTheme.colorScheme.background
         val lead by androidx.compose.animation.animateColorAsState(if (home) backdrop else background, label = "Time of day")
         pagesState.SaveableStateProvider(detail?.name ?: pages[page]) {
             Column(Modifier.padding(padding).fillMaxSize()
                 .background(Brush.verticalGradient(listOf(lead, background), endY = with(androidx.compose.ui.platform.LocalDensity.current) { 360.dp.toPx() }))
-                .verticalScroll(rememberScrollState()).padding(horizontal = if (home) 0.dp else 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                .verticalScroll(rememberScrollState()).padding(horizontal = if (home) 0.dp else 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val selected = detail
                 if (selected != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton({ detail = null }, Modifier.semantics { contentDescription = "Back" }) { GlyphIcon(Glyph.BACK) }
-                        Text(titles.getValue(selected), style = MaterialTheme.typography.headlineSmall)
+                        Text(titles.getValue(selected).uppercase(), style = MaterialTheme.typography.headlineSmall)
                     }
                     MetricDetail(history.dashboard, now, selected, history.energy.label)
                 } else if (home) {
-                    Column(Modifier.padding(horizontal = 20.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
                         Refresh(history, now, checkHistory)
                     }
                     HorizonHome(history.dashboard, now, history.energy.label) { detail = it }
-                    Column(Modifier.padding(horizontal = 20.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
                         Live(app, start, notificationsEnabled)
                         if (history.dashboard.isNotEmpty()) TextButton(checkHistory, enabled = !history.busy) { Text("Refresh history") }
                         Text("Zepp history · active energy source in Trends. Device unverified.", style = MaterialTheme.typography.bodySmall, color = muted)
                     }
                 } else {
-                    Text(pages[page], style = MaterialTheme.typography.headlineLarge, fontFamily = numerals)
+                    Text(pages[page].uppercase(), style = MaterialTheme.typography.headlineLarge, fontFamily = numerals)
                     if (page == 1) {
                         EnergyPicker(history.choices, history.energy, history.discoveryComplete, history.busy,
                             history.dashboard, history::selectEnergy)
@@ -128,7 +125,7 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
         Masthead(last, now, history.busy, refresh)
         if (last == null && !history.busy) {
             Text("Allow history access once. Helix updates when you open it.")
-            Button(refresh) { Text("Connect history") }
+            Button(refresh, Modifier.heightIn(min = 48.dp)) { Text("CONNECT HISTORY") }
         }
         if (history.busy) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -167,16 +164,16 @@ private fun Live(app: HelixApp, start: () -> Unit, notifications: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GlyphIcon(Glyph.PULSE, flame)
                 Column(Modifier.weight(1f)) {
-                    Text("Live heart rate", fontWeight = FontWeight.Bold)
+                    Text("LIVE HEART RATE", style = MaterialTheme.typography.labelLarge)
                     Text(if (app.starting) "Starting…" else if (app.status == "Ready" && app.strapRemembered) "Strap saved · ready to connect" else app.status, color = muted, style = MaterialTheme.typography.bodySmall)
                 }
-                Button(start, enabled = !app.starting && !reports.busy && !reports.error) { Text("Start") }
+                Button(start, modifier = Modifier.heightIn(min = 48.dp), enabled = !app.starting && !reports.busy && !reports.error) { Text("START") }
             }
             if (reports.error) Text("Retry saving in Diagnostics before starting again.")
             else if (reports.latest != null) Text("Bluetooth report available in Diagnostics.")
         } else {
             Text("Live heart rate · ${session.status}")
-            Button({ session.stop() }, enabled = session.active) { Text("Stop") }
+            Button({ session.stop() }, enabled = session.active) { Text("STOP") }
             if (session.memoryFailed) Text("Could not remember this strap. Check free storage.")
             if (!notifications) Text("Notifications off · return here to stop.")
             if (reports.checkpointFailed) Text("Checkpoint failed. Stop and save before closing.")
@@ -219,15 +216,15 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.TRENDS, ice)
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text("History", style = MaterialTheme.typography.titleLarge)
+                Text("HISTORY", style = MaterialTheme.typography.titleLarge)
                 Text(if (history.busy) "Updating…" else if (history.file != null) "Report ready" else "No report yet",
                     color = ice, style = MaterialTheme.typography.bodySmall)
             }
         }
         Text(if (history.busy) "Checking your permitted sources." else
             "Updates automatically when you open Helix. Zepp sync controls what reaches Health Connect.", color = muted)
-        if (history.file != null) Button(shareHistory, enabled = !history.busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Share history report (.txt)")
+        if (history.file != null) Button(shareHistory, enabled = !history.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("SHARE HISTORY REPORT (.txt)")
         }
         TextButton({ technical = !technical }) { Text(if (technical) "Hide technical results" else "View technical results") }
         if (technical) {
@@ -246,7 +243,7 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlyphIcon(Glyph.PULSE, flame)
             Column(Modifier.padding(start = 12.dp)) {
-                Text("Your strap", style = MaterialTheme.typography.titleLarge)
+                Text("YOUR STRAP", style = MaterialTheme.typography.titleLarge)
                 Text(when {
                     app.session?.streaming == true -> "Connected"
                     app.session != null -> "Connecting or scanning"
@@ -263,7 +260,7 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
             reports.busy -> Text("Saving report…", color = muted)
             reports.latest != null -> {
                 Text(if (reports.incomplete) "An interrupted session was recovered." else "Your last Bluetooth session is ready to share.", color = muted)
-                OutlinedButton(share, Modifier.fillMaxWidth()) { Text("Share Bluetooth report (.txt)") }
+                OutlinedButton(share, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("SHARE BLUETOOTH REPORT (.txt)") }
             }
             else -> Text("Stop live collection to save its report automatically.", color = muted)
         }
@@ -273,7 +270,7 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
         if (app.strapRemembered && app.session == null && !app.starting) TextButton(app::forgetStrap) { Text("Forget saved strap") }
     }
     Panel {
-        Text("Access & privacy", style = MaterialTheme.typography.titleLarge)
+        Text("ACCESS & PRIVACY", style = MaterialTheme.typography.titleLarge)
         Text("Reports contain technical outcomes and counts. App names, health values and device identifiers stay out of shared reports.", color = muted)
         TextButton({
             runCatching { context.startActivity(android.content.Intent(androidx.health.connect.client.HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) }
@@ -286,7 +283,7 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
         }) { Text("Bluetooth & notification permissions") }
         TextButton({ licences = !licences }) { Text(if (licences) "Hide font licences" else "Typography licences") }
         if (licences) {
-            for (resource in listOf(R.raw.barlow_license, R.raw.manrope_license)) {
+            for (resource in listOf(R.raw.barlow_license, R.raw.inter_license)) {
                 val text = remember(resource) { context.resources.openRawResource(resource).bufferedReader().use { it.readText() } }
                 Text(text, style = MaterialTheme.typography.bodySmall)
             }

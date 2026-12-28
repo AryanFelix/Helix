@@ -65,4 +65,4 @@ Nearby devices access is required for live BLE only. A connected-device foregrou
 
 [Evidence and capability matrix](docs/research.md) · [Architecture and roadmap](docs/architecture.md) · [Handover](docs/status.md)
 
-The everyday interface uses bundled Barlow Condensed and Manrope under the SIL Open Font License. Metric details include a weekly average, descriptive recent-range context and practical habit guidance. These comparisons describe the available records and do not assign recovery scores. See [calculation definitions](docs/history.md#on-screen-recent-context) and the [design review](design/WHOOP-REVIEW.md).
+The everyday interface uses bundled Barlow Condensed and Inter under the SIL Open Font License. Metric details include a weekly average, descriptive recent-range context and practical habit guidance. These comparisons describe the available records and do not assign recovery scores. See [calculation definitions](docs/history.md#on-screen-recent-context) and the [design review](design/WHOOP-REVIEW.md).

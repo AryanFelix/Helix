@@ -17,14 +17,14 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.shape.RoundedCornerShape
 
-val ice = Color(0xff8fc6ff)
-val lilac = Color(0xffc1a4ff)
-val flame = Color(0xffff816e)
-val lime = Color(0xffd3f972)
-val muted = Color(0xffabb3be)
+val ice = Color(0xff7ba1bb)
+val lilac = Color(0xff00f19f)
+val flame = Color(0xffffbb55)
+val lime = Color(0xff00f19f)
+val muted = Color(0xffa0adbf)
 
 fun Tile.tone() = when (this) {
-    Tile.STEPS, Tile.DISTANCE -> lime
+    Tile.STEPS, Tile.DISTANCE -> Color(0xff37b3ff)
     Tile.ACTIVE_CALORIES -> flame
     Tile.EXERCISE -> lilac
     Tile.HRV, Tile.SESSION_HRV_V2 -> lilac
@@ -81,13 +81,13 @@ fun Masthead(last: Instant?, now: Instant, busy: Boolean, refresh: () -> Unit) {
 }
 
 @Composable
-private fun Sparkline(tile: Tile, series: Series, modifier: Modifier = Modifier) {
+private fun Sparkline(tile: Tile, series: Series, large: Boolean = false) {
     val tone = tile.tone()
     val bars = tile in dailyTiles || tile in setOf(Tile.ASLEEP_V2, Tile.STEPS, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP)
     val readings = series.weekDays().map { it.reading?.value }
     val low = if (bars) 0.0 else readings.filterNotNull().minOrNull() ?: return
     val high = readings.filterNotNull().maxOrNull() ?: return
-    Canvas(modifier.defaultMinSize(minWidth = 80.dp, minHeight = 32.dp)) {
+    Canvas(if (large) Modifier.fillMaxWidth().height(44.dp) else Modifier.width(80.dp).height(32.dp)) {
         val gap = size.width / readings.size
         var previous: Offset? = null
         readings.forEachIndexed { i, value ->
@@ -125,7 +125,7 @@ fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series
             GlyphIcon(glyph, tile.tone())
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, fontWeight = FontWeight.SemiBold)
+                Text(title.uppercase(), style = MaterialTheme.typography.labelLarge)
                 Text(subtitle, color = muted, style = MaterialTheme.typography.bodySmall)
                 if (!roomy) Text(point.display(tile), fontFamily = numerals, fontSize = 24.sp)
             }
@@ -154,30 +154,22 @@ fun HorizonHome(data: Snapshots, now: Instant, energyLabel: String = "Zepp", ope
     val hero = if (!sleep) lead else if (model.asleep != null) Tile.ASLEEP_V2 else Tile.MAIN_SPAN_V2
     val value = if (!sleep) movement[lead] ?: model.steps else model.asleep ?: spans
     val date = if (sleep) main?.date else now.atZone(zone).toLocalDate()
-    val color = if (sleep) ice else if (recap) lilac else lime
+    val color = if (sleep) ice else Color(0xff37b3ff)
     val stamp = data[hero]?.first?.imported
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(when (model.focus) {
-                Focus.SLEEP -> "Good morning."
-                Focus.MOVEMENT -> "Keep moving."
-                Focus.RECAP -> "Your day, so far."
-            }, fontFamily = numerals, fontSize = 34.sp)
-        }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(Modifier.fillMaxWidth().clickable(enabled = value != null) { open(hero) },
-            color = Color(0xff1b2029), shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, Color(0xff303741))) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            color = Color(0xff161a1e), shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = .08f))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (sleep) "Main sleep" else if (hero == Tile.STEPS) "Steps today" else titles.getValue(hero),
+            Text(if (sleep) "MAIN SLEEP" else if (hero == Tile.STEPS) "MOVEMENT TODAY" else titles.getValue(hero).uppercase(),
                 Modifier.weight(1f), color = color, style = MaterialTheme.typography.titleMedium)
             Text(date?.format(DateTimeFormatter.ofPattern("d MMM")) ?: "", color = muted, style = MaterialTheme.typography.bodySmall)
         }
         if (value != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(value.display(hero), Modifier.weight(1f), fontFamily = numerals,
-                    fontSize = if (hero in activityTiles || LocalDensity.current.fontScale > 1.2f) 42.sp else 68.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp)
+                    fontSize = if (hero in activityTiles || LocalDensity.current.fontScale > 1.2f) 42.sp else 56.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp)
                 GlyphIcon(Glyph.NEXT, color)
             }
             Text(when {
@@ -198,13 +190,13 @@ fun HorizonHome(data: Snapshots, now: Instant, energyLabel: String = "Zepp", ope
         if (value != null) data[hero]?.first?.let { series ->
             Spacer(Modifier.height(8.dp))
             Text("Seven days · tap to explore", color = muted, style = MaterialTheme.typography.labelSmall)
-            Sparkline(hero, series, Modifier.fillMaxWidth().height(44.dp))
+            Sparkline(hero, series, large = true)
         }
         }
         }
     }
     if (!sleep) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             for ((tile, point) in movement) {
                 if (tile == lead) continue
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open(tile) },
@@ -218,10 +210,10 @@ fun HorizonHome(data: Snapshots, now: Instant, energyLabel: String = "Zepp", ope
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Column(Modifier.padding(horizontal = 20.dp)) {
+    Spacer(Modifier.height(12.dp))
+    Column(Modifier.padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Your signals", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text("YOUR SIGNALS", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
             Text("ZEPP", style = MaterialTheme.typography.labelSmall, color = muted, letterSpacing = 1.sp)
         }
         fun note(tile: Tile, normal: String) = if (data[tile]?.second == "COMPLETE") normal else "Earlier data · see Trends"

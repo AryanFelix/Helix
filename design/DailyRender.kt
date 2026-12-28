@@ -52,7 +52,7 @@ class DailyRender {
                     if (i !in listOf(3,4,8,9)) HelixScreen(app, true, 0, {}, {}, history, {}, {})
                     else Surface(Modifier.fillMaxSize()) {
                         Column(Modifier.verticalScroll(rememberScrollState(if (i == 8) 520 else 0)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(if (i in listOf(3,8)) "Session HRV" else if (i == 9) "Helix identity" else "Diagnostics", style = MaterialTheme.typography.headlineLarge)
+                            Text(if (i in listOf(3,8)) "SESSION HRV" else if (i == 9) "HELIX IDENTITY" else "DIAGNOSTICS", style = MaterialTheme.typography.headlineLarge)
                             if (i in listOf(3,8)) MetricDetail(data.mapValues { it.value to "COMPLETE" },now,Tile.SESSION_HRV_V2)
                             else if (i == 9) {
                                 Text("Native adaptive launcher", color = muted)

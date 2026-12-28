@@ -76,6 +76,17 @@ jobs:
           retention-days: 14
           compression-level: 0
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        id: fetch_phone
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ steps.phone.outputs.artifact-id }}
+          merge-multiple: true
+          path: received/PHONE-TEST
+      - name: Wait for PHONE-TEST publication visibility
+        if: steps.fetch_phone.outcome == 'failure'
+        run: sleep 8
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        if: steps.fetch_phone.outcome == 'failure'
         with:
           artifact-ids: ${{ steps.phone.outputs.artifact-id }}
           merge-multiple: true
@@ -94,6 +105,17 @@ jobs:
           retention-days: 14
           compression-level: 0
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        id: fetch_inspection
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ steps.inspection.outputs.artifact-id }}
+          merge-multiple: true
+          path: received/UNSIGNED-INSPECTION
+      - name: Wait for UNSIGNED-INSPECTION publication visibility
+        if: steps.fetch_inspection.outcome == 'failure'
+        run: sleep 8
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        if: steps.fetch_inspection.outcome == 'failure'
         with:
           artifact-ids: ${{ steps.inspection.outputs.artifact-id }}
           merge-multiple: true
