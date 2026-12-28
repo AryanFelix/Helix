@@ -1,6 +1,6 @@
 # Activity history handover · Helix 2.4
 
-**Implementation and delivery are separate.** The baseline on main is [PR #1](https://github.com/AryanFelix/Helix/pull/1). Its merge event identifies the exact main commit. See the [main verification and distribution jobs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain) for each build. A skipped distribution job produces no release.
+**Implementation and delivery are separate.** The integration record is [PR #2](https://github.com/AryanFelix/Helix/pull/2). Its merge state and merge commit identify the main-branch outcome after final-head verification. PR #1 is the earlier 2.3 baseline. See the [main verification and distribution jobs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain) for each build. A skipped distribution job produces no release.
 
 ## Temporary 2.4 delivery
 
@@ -8,7 +8,7 @@ Verified feature/activity-history pushes can publish [PHONE-TEST and UNSIGNED-IN
 
 ## Implemented
 
-The [activity projection](activity.md) adds verified daily energy and distance, start-date workout counts and private session browsing. Home surfaces available movement from noon and Trends keeps retained snapshots dated. The SQLite v3 upgrade adds session storage. Live Bluetooth and report sharing stay independent. See [privacy](history.md) and the [synthetic screens](../design/README.md).
+The [activity projection](activity.md) adds verified daily energy and distance, start-date workout counts and private session browsing. Home surfaces available movement from noon and Trends keeps retained snapshots dated. SQLite v3 added session storage and v4 isolates the selected energy writer. Live Bluetooth and report sharing stay independent. See [privacy](history.md) and the [synthetic screens](../design/README.md).
 
 ## Physical evidence and handover · 2.4
 
@@ -38,8 +38,14 @@ Source selection verification ran `./gradlew --offline :app:assembleDebug :app:t
 
 The app previously had no persistent strap memory and required pressing Refresh history. One verified address now survives restart in private backup-excluded storage. Automatic stale-history reads run after opening with existing grants. Barlow Condensed and Inter replace the system-only typography. Home, chart inspection and Diagnostics have a tighter visual hierarchy. See the [UI study](../design/WHOOP-REVIEW.md) for actual reference-access limits. These changes have no physical-device validation yet.
 
-Metric detail also adds descriptive personal context, educational habit guidance and system-aware selection animation. An original minimal H replaces the launcher mark. Live official WHOOP screenshots could not be fetched, so visual parity with the current WHOOP app is unverified. These UI changes are reviewable on PR #2.
+Metric detail also adds descriptive personal context, educational habit guidance and system-aware selection animation. An original minimal H replaces the launcher mark. Live official WHOOP screenshots could not be fetched, so visual parity with the current WHOOP app is unverified. These UI changes are included in PR #2.
 
 Everyday UX verification ran `./gradlew --offline clean :app:assembleDebug :app:testDebugUnitTest :app:lintDebug`. All 78 synthetic tests passed, with no skipped tests. Lint reported zero errors and the existing OldTargetApi warning. Ten native Compose scenes were rendered with synthetic records, including morning, afternoon, evening, chart context, Diagnostics, large text, empty and retained states, and the adaptive icon. Permissions were compared with the previous manifest and are unchanged. The reconnect and automatic import tests simulate Android API 35, not a real strap or API 37 device.
 
 The supplied WHOOP aesthetic brief is now captured in DESIGN.md. The current styling uses Inter text, Barlow Condensed tabular metrics, electric teal controls, performance blue movement, slate sleep and flat bordered dark surfaces. Final rendering and the existing 78 tests passed after this styling update. APK validation downloads have one bounded retry for GitHub publication visibility, while checksum and file comparisons remain mandatory.
+
+## Documentation and integration
+
+README now includes current native synthetic screenshots, candid project motivation, compatibility evidence, installation guidance and FAQs. CHANGELOG.md records 2.4 and the historical 2.3 milestone, with an Unreleased section for future work. llms.txt links canonical main-branch documentation for retrieval. Discovery metadata describes actual functionality without promising search placement. The temporary validation workflow stays limited to the retained feature branch. Protected main distribution stays gated while permanent signing is deferred. The PR merge event and main Actions run are the authoritative integration and verification records.
+
+Repository About-description and topic updates were rejected with HTTP 403 by the integration. Prepared metadata is in discovery.md. README and llms.txt improvements are committed independently of that repository-settings limitation.
