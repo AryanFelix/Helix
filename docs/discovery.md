@@ -14,4 +14,4 @@ Topics
 
 `amazfit`, `amazfit-helio-strap`, `helio-strap`, `zepp`, `android`, `health-connect`, `bluetooth-le`, `kotlin`, `jetpack-compose`, `hrv`, `sleep-tracking`, `local-first`
 
-Keep these facts aligned with the implementation. A public repository without a declared project-wide licence should not be described as unrestricted open source. Adding llms.txt does not mean an AI system will index or recommend the project.
+Keep these facts aligned with the implementation. The owner selected MIT for Helix code. Retain dependency and font notices when describing it as open source. Adding llms.txt does not mean an AI system will index or recommend the project.

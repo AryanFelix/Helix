@@ -16,22 +16,47 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
+enum class TrendGroup(val title: String, val tiles: Set<Tile>) {
+    SLEEP("Sleep", setOf(Tile.ASLEEP_V2, Tile.MAIN_SPAN_V2, Tile.SESSION_HRV_V2, Tile.SLEEP_HR_MEAN_V1)),
+    HEART("Heart & vitals", setOf(Tile.RESTING_HEART_RATE, Tile.HRV, Tile.HEART_RATE, Tile.SPO2, Tile.RESPIRATION, Tile.SKIN)),
+    MOVEMENT("Movement", setOf(Tile.STEPS, Tile.DISTANCE, Tile.ACTIVE_CALORIES, Tile.EXERCISE)),
+    LEGACY("Earlier definitions", setOf(Tile.LEGACY_SLEEP))
+}
+
 @Composable
-fun Trends(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (Tile) -> Unit) {
+fun Trends(data: Snapshots, now: Instant, energyLabel: String = "Zepp",
+           energySettings: @Composable () -> Unit = {}, open: (Tile) -> Unit) {
     val options = data.selectableMetrics()
-    Text("Seven days · Zepp except where labelled", color = muted)
-    Column {
-        for (tile in options) {
+    var group by rememberSaveable { mutableStateOf<TrendGroup?>(null) }
+    if(options.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(group == null, { group = null }, label = { Text("ALL") })
+        TrendGroup.entries.filter { it != TrendGroup.LEGACY }.forEach { entry ->
+            FilterChip(group == entry, { group = entry }, label = { Text(entry.title.uppercase()) })
+        }
+    }
+    if(options.isNotEmpty()) Text("History from Zepp · other sources are labelled", color = muted)
+    else {
+        Text("No history to show yet", style = MaterialTheme.typography.headlineSmall)
+        Text("Sync Zepp, then refresh on Home. Check read access in Diagnostics if records are still missing.", color = muted)
+        Disclosure("Energy sources") { energySettings() }
+    }
+    if(options.isNotEmpty()) for (section in TrendGroup.entries) {
+        if (group != null && group != section) continue
+        val tiles = options.filter { it in section.tiles }
+        if (tiles.isEmpty() && section == TrendGroup.LEGACY) continue
+        Text(section.title.uppercase(), style = MaterialTheme.typography.titleLarge)
+        if (section == TrendGroup.MOVEMENT) energySettings()
+        if (tiles.isEmpty()) Text("Nothing here yet. Check permissions or sync Zepp.", color = muted)
+        for (tile in tiles) {
             val series = data.getValue(tile).first ?: continue
             val last = series.weekDays().last { it.reading != null }
             val prefix = if (data[tile]?.second == "COMPLETE") "" else "Earlier data · "
             SignalRow(tile, titles.getValue(tile), (if (tile == Tile.ACTIVE_CALORIES) "$energyLabel · " else "") + prefix + last.date.format(dayFormat) +
-                if (tile in dailyTiles && last.date == series.first.plusDays(6)) " · partial" else "", last.reading, series, open)
+                if (tile in dailyTiles && last.date == series.first.plusDays((series.days.size - 1).toLong())) " · partial" else "", last.reading, series, open)
         }
     }
     val hidden = titles.keys.filter { it != Tile.LEGACY_SLEEP && it !in options }
     var showHidden by rememberSaveable { mutableStateOf(false) }
-    if (options.isEmpty()) Text("No readings to plot. Sync Zepp and refresh on Home.")
     if (hidden.isNotEmpty()) {
         TextButton({ showHidden = !showHidden }) {
             Text(if (showHidden) "Hide unavailable metrics" else "Why are some metrics missing?")
@@ -41,7 +66,7 @@ fun Trends(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (T
                 Text(titles.getValue(metric), style = MaterialTheme.typography.titleSmall)
                 Text(data.availability(metric).explanation)
                 if (metric in activityTiles && data.availability(metric).cause == Availability.NO_RECORDS)
-                    Text("The writer may not have shared this data. An empty result does not measure activity.")
+                    Text("This app may not have shared these records. That does not mean you were inactive.")
                 if (metric == Tile.SKIN) Text("Helix reads changes from a baseline. Zepp may not share these with Health Connect.")
             }
         }
@@ -49,9 +74,8 @@ fun Trends(data: Snapshots, now: Instant, energyLabel: String = "Zepp", open: (T
 }
 
 @Composable
-fun MetricDetail(data: Snapshots, now: Instant, tile: Tile, energyLabel: String = "Zepp") {
+fun MetricDetail(data: Snapshots, now: Instant, tile: Tile, energyLabel: String = "Zepp", references: Snapshots = data) {
     if (tile == Tile.ACTIVE_CALORIES) Text("Active energy · $energyLabel", color = flame)
-    var explain by rememberSaveable { mutableStateOf(false) }
     val series = data[tile]?.first
     val state = data[tile]?.second
     if (state != null && state != "COMPLETE")
@@ -59,25 +83,29 @@ fun MetricDetail(data: Snapshots, now: Instant, tile: Tile, energyLabel: String 
     Panel {
         if (series == null) Text("No history available. Refresh on Home.")
         else {
-            key(tile, series.first, series.imported) { WeekPlot(series, tile, now) }
-            Text("Imported ${age(series.imported, now)} · ${series.zone}", style = MaterialTheme.typography.bodySmall)
+            key(tile, series.first, series.days.size) { WeekPlot(series, tile, now, references[tile]?.first ?: series) }
         }
     }
-    TextButton({ explain = !explain }) { Text(if (explain) "Hide explanation" else "How is this calculated?") }
-    if (explain) Text(definition(tile))
+    series?.let { Text("History updated ${age(it.imported, now)}", color = muted, style = MaterialTheme.typography.bodySmall) }
+    Disclosure("About this metric") {
+        Text(definition(tile))
+        Text(metricGuidance(tile), color = muted)
+        Text("Averages use days with data. Missing days stay empty. Daily totals leave out today. Comparisons describe your records, not a medical target.", color = muted)
+        Text("Your recent range uses the middle half of at least four earlier readings. Your usual level, when shown, is the median of at least 14 earlier days within 28 days. Week comparisons need four days per week, or all seven for daily totals.", color = muted)
+    }
     if (tile == Tile.EXERCISE && series != null && series.workouts.isNotEmpty()) {
-        key(series.imported) { WorkoutList(series) }
+        key(series.workouts) { WorkoutList(series) }
     }
 }
 
 @Composable
-private fun WeekPlot(series: Series, tile: Tile, now: Instant) {
+private fun WeekPlot(series: Series, tile: Tile, now: Instant, reference: Series) {
     val days = series.weekDays()
     val values = days.mapNotNull { it.reading }
     val low = values.minByOrNull { it.value }
     val high = values.maxByOrNull { it.value }
     if (low == null || high == null) {
-        Text(if (days.any { it.point != null } && tile in activityTiles) Availability.WITHHELD.label else "No readings in this week")
+        Text(if (days.any { it.point != null } && tile in activityTiles) Availability.WITHHELD.label else "No readings in this period")
         if (days.none { it.point != null }) {
             Text("${days.first().date.format(dayFormat)} – ${days.last().date.format(dayFormat)}")
             return
@@ -86,22 +114,29 @@ private fun WeekPlot(series: Series, tile: Tile, now: Instant) {
     var selected by rememberSaveable { mutableIntStateOf(days.indexOfLast { it.point != null }) }
     val day = days[selected]
     val tone = tile.tone()
-    val width = 48.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Text(day.date.format(dayFormat), style = MaterialTheme.typography.titleMedium)
-    if (tile in dailyTiles && selected == 6) Text("Partial day · through refresh", color = muted)
+    if (tile in dailyTiles && selected == days.lastIndex) Text("Recorded up to this update", color = muted)
     Text(day.reading.display(tile), style = MaterialTheme.typography.displayMedium, color = tone, fontFamily = numerals)
-    if (high != null && high.value != low?.value) Text("High · ${high.display(tile)}", style = MaterialTheme.typography.labelMedium)
+    if(tile !in dailyTiles) day.point?.let { point ->
+        val sessionTile = tile in setOf(Tile.MAIN_SPAN_V2, Tile.ASLEEP_V2, Tile.SESSION_HRV_V2, Tile.SLEEP_HR_MEAN_V1, Tile.LEGACY_SLEEP)
+        Text((if(sessionTile) "Sleep ended " else "Measured ") + age(point.at, now), color = muted, style = MaterialTheme.typography.bodySmall)
+    }
     HistoryChart(series, tile, selected) { selected = it }
-    if (low != null && high?.value != low.value) Text("Low · ${low.display(tile)}", style = MaterialTheme.typography.labelMedium)
-    Text("Tap a day to inspect · — means unavailable", style = MaterialTheme.typography.bodySmall)
-    MetricMeaning(series, tile, selected)
-    day.point?.let { point ->
-        if (point.detail.isNotBlank()) Text(point.detail)
-        if (tile !in dailyTiles) {
-            val label = if (tile in setOf(Tile.MAIN_SPAN_V2, Tile.ASLEEP_V2, Tile.SESSION_HRV_V2, Tile.LEGACY_SLEEP))
-                "Session ended" else "Measured"
-            Text("$label ${age(point.at, now)}")
+    Text("Choose a date · dashes mean no reading", color = muted, style = MaterialTheme.typography.bodySmall)
+    MetricMeaning(series, tile, selected, reference)
+    Disclosure(if (tile in setOf(Tile.ASLEEP_V2, Tile.MAIN_SPAN_V2, Tile.SESSION_HRV_V2, Tile.SLEEP_HR_MEAN_V1)) "Sleep details" else "Data details") {
+        day.point?.let { point ->
+            if (point.detail.isNotBlank()) RecordDetails(point.detail)
+            if (tile !in dailyTiles) Text("Last recorded ${age(point.at, now)}", color = muted)
         }
+        if (low != null && high != null && low.value != high.value) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                SummaryValue("Lowest", low.display(tile), modifier = Modifier.weight(1f))
+                SummaryValue("Highest", high.display(tile), modifier = Modifier.weight(1f))
+            }
+        }
+        Text("History updated ${age(series.imported, now)}", color = muted, style = MaterialTheme.typography.bodySmall)
+        Text("Time zone · ${series.zone}", color = muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 

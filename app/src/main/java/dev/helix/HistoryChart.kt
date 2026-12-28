@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import java.time.Instant
 import kotlin.math.*
 
@@ -62,11 +64,11 @@ fun HistoryChart(series: Series, tile: Tile, selected: Int, select: (Int) -> Uni
         }
         Canvas(Modifier.weight(1f).fillMaxHeight()
             .pointerInput(points) { detectTapGestures { position ->
-                select((position.x / size.width * 7).toInt().coerceIn(0, 6))
-            } }.clearAndSetSemantics { contentDescription = "Seven day chart. Select a date below to inspect." }) {
+                select((position.x / size.width * points.size).toInt().coerceIn(0, points.lastIndex))
+            } }.clearAndSetSemantics { contentDescription = "Dated history chart. Select a date below to inspect." }) {
             val top = 8.dp.toPx()
             val height = size.height - 16.dp.toPx()
-            val gap = size.width / 7
+            val gap = size.width / points.size
             fun x(i: Int) = (i + .5f) * gap
             fun y(n: Double) = top + height * (1f - scale.fraction(n))
             if (!bar && context.lower != null && context.upper != null) {
@@ -104,10 +106,16 @@ fun HistoryChart(series: Series, tile: Tile, selected: Int, select: (Int) -> Uni
         }
     }
     if (!bar && context.lower != null) Text("Shaded band · your recent middle range", color = muted, style = MaterialTheme.typography.labelSmall)
-    Row(Modifier.fillMaxWidth().padding(start = 66.dp)) {
+    val dateScroll = rememberScrollState()
+    var viewport by remember { mutableIntStateOf(0) }
+    val dateWidth = with(LocalDensity.current) { 48.dp.roundToPx() }
+    LaunchedEffect(selected, viewport, dateScroll.maxValue) {
+        dateScroll.animateScrollTo((selected * dateWidth + dateWidth / 2 - viewport / 2).coerceIn(0, dateScroll.maxValue))
+    }
+    Row(Modifier.fillMaxWidth().onSizeChanged { viewport = it.width }.horizontalScroll(dateScroll)) {
         series.weekDays().forEachIndexed { i, day ->
             val active = selected == i
-            Column(Modifier.weight(1f).widthIn(min = 32.dp).heightIn(min = 48.dp)
+            Column(Modifier.width(48.dp).heightIn(min = 48.dp)
                 .selectable(active, role = Role.RadioButton, onClick = { select(i) })
                 .clearAndSetSemantics {
                     contentDescription = "${day.date.format(dayFormat)}, ${day.reading.display(tile)}"

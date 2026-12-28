@@ -6,6 +6,7 @@ import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
 import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.ZoneId
 import androidx.health.connect.client.records.metadata.DataOrigin
@@ -59,16 +60,60 @@ open class HistoryClient(val energyOrigin: String = ZEPP) {
 
     open suspend fun granted(): Set<String> = client.permissionController.getGrantedPermissions()
 
+    var changeTrackingAvailable = true
+        private set
+    var nextSync: SyncState? = null
+        private set
+    open suspend fun synchronize(previous: SyncState?, force: Boolean): SyncDecision {
+        val granted = granted()
+        val groups = types.filter { (metric, _) -> audit.rows.getValue(metric).support == Support.YES && permissions[metric] in granted }
+            .entries.groupBy { writer(it.key) }.toSortedMap()
+        if (groups.isEmpty()) return SyncDecision.FULL
+        val scope = groups.entries.joinToString("|") { (origin, entries) ->
+            origin + ":" + entries.map { it.key.name }.sorted().joinToString(",")
+        } + ":definitions-v4-30"
+        val zone = ZoneId.systemDefault()
+        val day = java.time.LocalDate.now(zone)
+        val requests = groups.map { (origin, entries) -> ChangesTokenRequest(entries.map { it.value }.toSet(), setOf(DataOrigin(origin))) }.toMutableList()
+        val discovery = setOf(Metric.ACTIVE_CALORIES, Metric.EXERCISE).filter { permissions[it] in granted }.map { types.getValue(it) }.toSet()
+        if (discovery.isNotEmpty()) requests.add(ChangesTokenRequest(discovery))
+        var full = force || previous == null || previous.scope != scope || previous.day != day || previous.zone != zone.id || previous.tokens.size != requests.size
+        val advanced = mutableListOf<String>()
+        if (!full) {
+            for (token in previous!!.tokens) {
+                val (changed, next) = try { inspectChanges(token) {
+                    val r = client.getChanges(it)
+                    ChangePage(r.changes.isNotEmpty(), r.changesTokenExpired, r.hasMore, r.nextChangesToken)
+                } } catch (_: IllegalArgumentException) { true to token }
+                catch (_: UnsupportedOperationException) {
+                    changeTrackingAvailable = false
+                    return SyncDecision.FULL
+                }
+                advanced.add(next)
+                if (changed) { full = true; break }
+            }
+        }
+        // Obtain tokens before reading so edits during a scan will be observed next time.
+        nextSync = try {
+            SyncState(scope, if (full) requests.map { client.getChangesToken(it) } else advanced, day, zone.id)
+        } catch (_: UnsupportedOperationException) {
+            changeTrackingAvailable = false
+            null
+        }
+        return if (full) SyncDecision.FULL else SyncDecision.UNCHANGED
+    }
+
     val sources = mutableMapOf<Metric, SourceCounts>()
     val activity = mutableMapOf<Metric, ActivityWindow>()
     val completed = mutableMapOf<Metric, Series>()
 
     open suspend fun read(progress: (String) -> Unit) {
         val granted = client.permissionController.getGrantedPermissions()
-        val week = Week(Instant.now(), ZoneId.systemDefault())
+        val week = Week(Instant.now(), ZoneId.systemDefault(), 30)
         val inputs = SleepInputs(week).also { sleepInputs = it }
         var candidates = Candidates(week)
         var pageNumber = 0
+        var observations = 0
         audit.query(permissions.filterValues { it in granted }.keys) { metric, token ->
             if (token == null) {
                 candidates = Candidates(week)
@@ -77,11 +122,12 @@ open class HistoryClient(val energyOrigin: String = ZEPP) {
             progress("${metric.name.replace('_', ' ')} · page ${++pageNumber}")
             try {
                 // Include sessions beginning before the first local midnight.
-                val from = when (metric) {
+                val requestedFrom = when (metric) {
                     Metric.SLEEP -> week.midnight(-7)
                     Metric.ACTIVE_CALORIES, Metric.DISTANCE -> week.midnight(-1)
                     else -> week.start
                 }
+                val from = maxOf(requestedFrom, week.end.minusSeconds(30L * 86400))
                 val window = if (metric.auditLabel != null)
                     activity.getOrPut(metric) { ActivityWindow(week, metric, energyOrigin) } else null
                 val page = client.readRecords(ReadRecordsRequest(
@@ -93,11 +139,17 @@ open class HistoryClient(val energyOrigin: String = ZEPP) {
                 val evidence = mutableListOf<Evidence>()
                 for (record in page.records) {
                     currentCoroutineContext().ensureActive()
+                    observations += when (record) {
+                        is HeartRateRecord -> record.samples.size
+                        is SkinTemperatureRecord -> record.deltas.size
+                        else -> 1
+                    }
+                    if (observations > 500_000) throw ObservationLimit()
                     val meta = record.metadata
                     if (window != null) {
                         if (meta.dataOrigin.packageName != writer(metric)) continue
                         val interval = when (record) {
-                            is ExerciseSessionRecord -> ActivityInterval(record.startTime, record.endTime, type = record.exerciseType)
+                            is ExerciseSessionRecord -> ActivityInterval(record.startTime, record.endTime, type = record.exerciseType, method = record.metadata.recordingMethod)
                             is ActiveCaloriesBurnedRecord -> ActivityInterval(record.startTime, record.endTime, record.energy.inKilocalories)
                             is DistanceRecord -> ActivityInterval(record.startTime, record.endTime, record.distance.inMeters)
                             else -> error("Unexpected activity type")
@@ -109,11 +161,14 @@ open class HistoryClient(val energyOrigin: String = ZEPP) {
                     }
                     if (meta.dataOrigin.packageName != ZEPP) continue
                     val points = when (record) {
-                        is HeartRateRecord -> record.samples.filter { week.contains(it.time) }
-                            .groupBy { week.day(it.time) }.values.map { samples ->
+                        is HeartRateRecord -> {
+                            inputs.heart(meta.id, meta.lastModifiedTime, record.samples.filter { week.contains(it.time) }
+                                .map { Point(it.time, it.beatsPerMinute.toDouble()) })
+                            record.samples.filter { week.contains(it.time) }.groupBy { week.day(it.time) }.values.map { samples ->
                                 val latest = samples.maxBy { it.time }
                                 Point(latest.time, latest.beatsPerMinute.toDouble())
                             }
+                        }
                         is RestingHeartRateRecord -> listOf(Point(record.time, record.beatsPerMinute.toDouble()))
                         is HeartRateVariabilityRmssdRecord -> listOf(Point(record.time, record.heartRateVariabilityMillis))
                         is OxygenSaturationRecord -> listOf(Point(record.time, record.percentage.value))
@@ -204,7 +259,7 @@ open class HistoryClient(val energyOrigin: String = ZEPP) {
 }
 
 suspend fun stepSeries(week: Week, aggregate: suspend (AggregateRequest) -> Long?): Series {
-    val days = (0..6).map { day ->
+    val days = (0 until week.size).map { day ->
         currentCoroutineContext().ensureActive()
         val start = week.midnight(day)
         val end = minOf(week.midnight(day + 1), week.end)

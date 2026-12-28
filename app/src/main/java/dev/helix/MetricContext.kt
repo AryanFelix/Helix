@@ -12,9 +12,9 @@ data class MetricContext(val mean: Double?, val days: Int, val range: RelativeRa
 // Context for daily dashboard summaries, never a clinical score or all-sample mean.
 fun Series.context(tile: Tile, selected: Int): MetricContext {
     val eligible = days.mapIndexedNotNull { i, p ->
-        p?.takeUnless { it.missing || tile in dailyTiles && i == 6 }?.let { i to it.value }
+        p?.takeUnless { it.missing || tile in dailyTiles && i == days.lastIndex }?.let { i to it.value }
     }
-    val reference = eligible.filter { it.first != selected }.map { it.second }.sorted()
+    val reference = eligible.filter { it.first != selected && it.first < selected }.map { it.second }.sorted()
     val value = days.getOrNull(selected)?.takeUnless { it.missing }?.value
     fun quantile(p: Double): Double {
         val index = (reference.size - 1) * p
@@ -23,7 +23,7 @@ fun Series.context(tile: Tile, selected: Int): MetricContext {
         return reference[lower] + (reference[upper] - reference[lower]) * (index - lower)
     }
     val range = when {
-        tile in dailyTiles && selected == 6 -> RelativeRange.PARTIAL_DAY
+        tile in dailyTiles && selected == days.lastIndex -> RelativeRange.PARTIAL_DAY
         value == null || reference.size < 4 -> RelativeRange.NOT_ENOUGH_DATA
         value < quantile(.25) -> RelativeRange.BELOW
         value > quantile(.75) -> RelativeRange.ABOVE
@@ -35,6 +35,7 @@ fun Series.context(tile: Tile, selected: Int): MetricContext {
 
 fun metricGuidance(tile: Tile) = when (tile) {
     Tile.HRV, Tile.SESSION_HRV_V2 -> "HRV varies between people and from day to day. Look for a pattern across several nights. Consistent sleep and time to recover from hard activity can help. A higher single reading is not automatically better."
+    Tile.SLEEP_HR_MEAN_V1 -> "This mean uses observed heart-rate samples during confirmed sleeping stages. Gaps are excluded, and unequal sampling is not time-weighted. It is not the writer’s resting heart rate. Consistent wear and sleep routines make comparisons more useful."
     Tile.RESTING_HEART_RATE -> "Compare similar conditions over time. Sleep, stress, recent exercise and illness can change resting heart rate. Build regular activity gradually and give yourself recovery time."
     Tile.ASLEEP_V2, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP -> "Most adults need 7–9 hours of sleep. A regular sleep schedule and a dark, quiet room can help. Recorded sleep depends on stage coverage. Session span also includes awake time."
     Tile.STEPS -> "This is recorded movement, not a fitness score. Start from your usual activity and increase gradually. Short walks and breaks from sitting are practical ways to move more."
@@ -47,24 +48,31 @@ fun metricGuidance(tile: Tile) = when (tile) {
     else -> "A daily latest reading can come from rest or activity. Compare similar contexts. One value cannot establish a trend."
 }
 
+fun RelativeRange.plainLabel() = when (this) {
+    RelativeRange.BELOW -> "Lower than your recent readings"
+    RelativeRange.WITHIN -> "Within your recent range"
+    RelativeRange.ABOVE -> "Higher than your recent readings"
+    RelativeRange.PARTIAL_DAY -> "This day is only partly recorded"
+    RelativeRange.NOT_ENOUGH_DATA -> "More history needed for a comparison"
+}
+
 @Composable
-fun MetricMeaning(series: Series, tile: Tile, selected: Int) {
-    val context = series.context(tile, selected)
-    HorizontalDivider()
-    Text("RECENT CONTEXT", style = MaterialTheme.typography.titleMedium)
-    context.mean?.let { mean ->
-        Text(Point(series.imported, mean).display(tile), style = MaterialTheme.typography.headlineMedium, fontFamily = numerals)
-        Text("Average of ${context.days} available daily summaries${if (tile in dailyTiles) " · completed dates only" else ""}",
-            color = muted, style = MaterialTheme.typography.bodySmall)
+fun MetricMeaning(series: Series, tile: Tile, selected: Int, reference: Series = series) {
+    val context = androidx.compose.runtime.remember(series, tile, selected) { series.context(tile, selected) }
+    val referenceIndex = java.time.temporal.ChronoUnit.DAYS.between(reference.first, series.first.plusDays(selected.toLong())).toInt()
+    val comparable = reference.zone == series.zone && reference.imported == series.imported && referenceIndex in reference.days.indices
+    val baseline = if (comparable) reference.baseline(tile, referenceIndex) else null
+    Text("Your recent pattern", style = MaterialTheme.typography.titleLarge)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        context.mean?.let {
+            SummaryValue("${series.days.size}-day average", Point(series.imported, it).display(tile),
+                modifier = Modifier.weight(1f), note = "${context.days} days with data")
+        }
+        baseline?.let {
+            SummaryValue("Your usual level", Point(series.imported, it.median).display(tile),
+                modifier = Modifier.weight(1f), note = "${it.count} earlier days")
+        }
     }
-    Text(when (context.range) {
-        RelativeRange.BELOW -> "Below your recent middle range"
-        RelativeRange.WITHIN -> "Within your recent middle range"
-        RelativeRange.ABOVE -> "Above your recent middle range"
-        RelativeRange.PARTIAL_DAY -> "Day in progress · range comparison waits for a completed date"
-        RelativeRange.NOT_ENOUGH_DATA -> "More comparable days needed for a range"
-    }, color = tile.tone(), style = MaterialTheme.typography.titleSmall)
-    Text("Your middle range covers the central 50% of at least four other available daily summaries in this snapshot. It describes your recent records, not a medical target.",
-        color = muted, style = MaterialTheme.typography.bodySmall)
-    Text(metricGuidance(tile), style = MaterialTheme.typography.bodyMedium)
+    Text(context.range.plainLabel(), color = tile.tone(), style = MaterialTheme.typography.bodyMedium)
+    if (comparable) WeekComparisonView(reference, tile)
 }

@@ -77,6 +77,8 @@ class EnergyCacheTest {
         DashboardDb(app).use { db ->
             db.replace(mapOf(key to series, Tile.DISTANCE to series), ok + (Tile.DISTANCE to "COMPLETE"))
             db.writableDatabase.execSQL("DROP TABLE energy_choice")
+            db.writableDatabase.execSQL("DROP TABLE workouts")
+            db.writableDatabase.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY,started INTEGER,ended INTEGER,sport INTEGER)")
             db.writableDatabase.version = 3
         }
         DashboardDb(app).use { db ->

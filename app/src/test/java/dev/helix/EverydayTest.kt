@@ -21,20 +21,24 @@ class EverydayPolicyTest {
     private fun cache(time: Instant, zone: String = "Z"): Snapshots = mapOf(Tile.HRV to
         (Series(List(7) { null }, LocalDate.of(2026, 12, 22), zone, time) to "COMPLETE"))
 
-    @Test fun freshCacheAndResumeDoNotRepeatImports() {
+    @Test fun foregroundChecksAreMinuteBoundedAndBackOff() {
         val policy = AutomaticHistory()
-        assertFalse(policy.due(cache(now.minusSeconds(60)), now, zone, 100))
-        assertTrue(policy.due(cache(now.minusSeconds(901)), now, zone, 100))
+        assertTrue(policy.due(100))
         policy.attempted(100)
-        assertFalse(policy.due(emptyMap(), now, zone, 101))
-        assertTrue(policy.due(emptyMap(), now.plusSeconds(901), zone, 901100))
+        assertFalse(policy.due(101))
+        assertTrue(policy.due(60_100))
+        policy.rateLimited(60_100)
+        policy.returned()
+        assertFalse(policy.due(60_101))
+        assertTrue(policy.due(960_100))
     }
 
-    @Test fun datesZoneAndClockAreConsidered() {
+    @Test fun returningStartsANewCheck() {
         val policy = AutomaticHistory()
-        assertTrue(policy.due(cache(Instant.parse("2026-12-27T23:59:00Z")), Instant.parse("2026-12-28T00:01:00Z"), zone, 1))
-        assertTrue(policy.due(cache(now), now, ZoneId.of("Europe/London"), 1))
-        assertTrue(policy.due(cache(now.plusSeconds(60)), now, zone, 1))
+        policy.attempted(100)
+        assertFalse(policy.due(102))
+        policy.returned()
+        assertTrue(policy.due(102))
     }
 
     @Test fun personalContextExcludesMissingAndPartialDates() {
@@ -44,8 +48,8 @@ class EverydayPolicyTest {
         assertEquals(RelativeRange.ABOVE, high.range)
         assertEquals(7, high.days)
         val low = series.context(Tile.HRV, 0)
-        assertEquals(RelativeRange.BELOW, low.range)
-        assertEquals(RelativeRange.WITHIN, series.context(Tile.HRV, 3).range)
+        assertEquals(RelativeRange.NOT_ENOUGH_DATA, low.range)
+        assertEquals(RelativeRange.ABOVE, series.context(Tile.HRV, 4).range)
         val partial = series.context(Tile.STEPS, 6)
         assertEquals(RelativeRange.PARTIAL_DAY, partial.range)
         assertEquals(35.0, partial.mean!!, 0.0)
@@ -137,6 +141,7 @@ class EverydayAndroidTest {
             return permissions.values.toSet()
         }
         override suspend fun granted() = if (allow) permissions.values.toSet() else emptySet()
+        override suspend fun synchronize(previous: SyncState?, force: Boolean) = SyncDecision.FULL
         override suspend fun read(progress: (String) -> Unit) {
             reads++
             if (hold) awaitCancellation()
@@ -158,7 +163,9 @@ class EverydayAndroidTest {
         assertNotNull(history.file)
         history.foreground(true)
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(1, fake.reads)
+        await { fake.reads == 2 }
+        history.foreground(false)
+        await { !history.busy }
     }
 
     @Test fun openingAppWithoutPermissionDoesNotRequestOrRead() {

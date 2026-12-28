@@ -8,8 +8,9 @@ import androidx.core.database.sqlite.transaction
 
 const val ZEPP = "com.huami.watch.hmwatchmanager"
 
-class Week(val end: Instant, val zone: ZoneId) {
-    val first = end.atZone(zone).toLocalDate().minusDays(6)
+class Week(val end: Instant, val zone: ZoneId, val size: Int = 7) {
+    init { require(size in 1..30) }
+    val first = end.atZone(zone).toLocalDate().minusDays((size - 1).toLong())
     fun midnight(day: Int) = first.plusDays(day.toLong()).atStartOfDay(zone).toInstant()
     val start = midnight(0)
     fun day(at: Instant) = (at.atZone(zone).toLocalDate().toEpochDay() - first.toEpochDay()).toInt()
@@ -33,7 +34,7 @@ class Candidates(private val week: Week) {
     }
 
     fun series(): Series {
-        val days = MutableList<Point?>(7) { null }
+        val days = MutableList<Point?>(week.size) { null }
         for ((_, points) in records.values) for (point in points) {
             if (!week.contains(point.at)) continue
             val index = week.day(point.at)
@@ -43,9 +44,9 @@ class Candidates(private val week: Week) {
     }
 }
 
-// Cache only the dashboard projection. Every completed type replaces all seven slots,
+// Cache only the dashboard projection. Every completed type replaces its entire bounded window,
 // including empty slots. Unfinished types retain their previous snapshot.
-class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 4) {
+class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 6) {
     private fun createSelection(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS energy_choice(origin TEXT NOT NULL)")
     }
@@ -61,6 +62,7 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
             if (energyOrigin() != origin) {
                 delete("days", "metric='ACTIVE_CALORIES'", null)
                 delete("results", "metric='ACTIVE_CALORIES'", null)
+                delete("sync_state", null, null)
                 delete("energy_choice", null, null)
                 if (origin != ZEPP) execSQL("INSERT INTO energy_choice VALUES(?)", arrayOf(origin))
             }
@@ -68,16 +70,19 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
     }
 
     private fun createWorkouts(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY, started INTEGER, ended INTEGER, sport INTEGER)")
+        db.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY, started INTEGER, ended INTEGER, sport INTEGER, method INTEGER NOT NULL DEFAULT 0)")
     }
 
     override fun onCreate(db: SQLiteDatabase) {
+        createSync(db)
         createSelection(db)
         createWorkouts(db)
         db.execSQL("CREATE TABLE days(metric TEXT, slot INTEGER, measured INTEGER, amount REAL, detail TEXT, firstDay TEXT, zone TEXT, imported INTEGER, PRIMARY KEY(metric,slot))")
         db.execSQL("CREATE TABLE results(metric TEXT PRIMARY KEY, state TEXT)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion in 3..5) db.execSQL("ALTER TABLE workouts ADD COLUMN method INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 5) createSync(db)
         if (oldVersion < 4) createSelection(db)
         if (oldVersion < 3) createWorkouts(db)
         if (oldVersion == 1) {
@@ -86,7 +91,22 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
         }
     }
 
-    fun replace(series: Map<Tile, Series>, states: Map<Tile, String>, writer: String = ZEPP) {
+    fun syncState(): SyncState? = readableDatabase.rawQuery("SELECT scope,tokens,day,zone FROM sync_state", null).use {
+        if (!it.moveToFirst()) null else runCatching {
+            SyncState(it.getString(0), org.json.JSONArray(it.getString(1)).let { a -> List(a.length()) { i -> a.getString(i) } },
+                LocalDate.parse(it.getString(2)), it.getString(3))
+        }.getOrNull()
+    }
+    private fun createSync(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS sync_state(scope TEXT,tokens TEXT,day TEXT,zone TEXT)")
+    }
+    private fun storeSync(db: SQLiteDatabase, state: SyncState?) {
+        db.delete("sync_state", null, null)
+        if (state != null) db.execSQL("INSERT INTO sync_state VALUES(?,?,?,?)", arrayOf(state.scope,
+            org.json.JSONArray(state.tokens).toString(), state.day.toString(), state.zone))
+    }
+    fun advanceSync(state: SyncState) = writableDatabase.transaction { storeSync(this, state) }
+    fun replace(series: Map<Tile, Series>, states: Map<Tile, String>, writer: String = ZEPP, sync: SyncState? = null) {
         val db = writableDatabase
         db.transaction {
             if (Tile.ACTIVE_CALORIES in states || Tile.ACTIVE_CALORIES in series) require(energyOrigin() == writer)
@@ -95,13 +115,14 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
                 delete("results", "metric='LEGACY_SLEEP'", null)
             }
             for ((metric, snapshot) in series) {
-                require(snapshot.days.size == 7)
+                require(snapshot.days.size in 1..30)
+                delete("days", "metric=?", arrayOf(metric.name))
                 if (metric == Tile.EXERCISE) {
                     require(states[metric] == "COMPLETE")
                     delete("workouts", null, null)
                     snapshot.workouts.forEachIndexed { index, workout ->
-                        execSQL("INSERT INTO workouts VALUES(?,?,?,?)", arrayOf<Any>(index,
-                            workout.start.toEpochMilli(), workout.end.toEpochMilli(), workout.type))
+                        execSQL("INSERT INTO workouts VALUES(?,?,?,?,?)", arrayOf<Any>(index,
+                            workout.start.toEpochMilli(), workout.end.toEpochMilli(), workout.type, workout.method))
                     }
                 }
                 snapshot.days.forEachIndexed { slot, p ->
@@ -110,6 +131,7 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
                             snapshot.first.toString(), snapshot.zone, snapshot.imported.toEpochMilli()))
                 }
             }
+            storeSync(db, sync)
             states.forEach { (metric, state) ->
                 db.execSQL("INSERT OR REPLACE INTO results VALUES(?,?)", arrayOf(metric.name, state))
             }
@@ -131,9 +153,9 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
                 }
                 if (key == Tile.EXERCISE.name) {
                     val sessions = mutableListOf<Workout>()
-                    readableDatabase.rawQuery("SELECT started,ended,sport FROM workouts ORDER BY slot", null).use { c ->
+                    readableDatabase.rawQuery("SELECT started,ended,sport,method FROM workouts ORDER BY slot", null).use { c ->
                         while (c.moveToNext()) sessions.add(Workout(Instant.ofEpochMilli(c.getLong(0)),
-                            Instant.ofEpochMilli(c.getLong(1)), c.getInt(2)))
+                            Instant.ofEpochMilli(c.getLong(1)), c.getInt(2), c.getInt(3)))
                     }
                     series = series?.copy(workouts = sessions)
                 }
@@ -145,6 +167,7 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
 
     fun clear() {
         writableDatabase.transaction {
+            delete("sync_state", null, null)
             delete("workouts", null, null)
             delete("energy_choice", null, null)
             delete("days", null, null)

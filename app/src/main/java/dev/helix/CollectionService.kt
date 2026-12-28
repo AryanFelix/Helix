@@ -10,11 +10,20 @@ import androidx.compose.runtime.*
 import java.util.concurrent.Executors
 
 // The Activity observes the service's session through this process-local reference.
-// Only sanitized pending reports outlive their service. Never restart BLE on launch.
+// A foreground launch may reconnect after setup consent. Services never restart themselves after process death.
 class HelixApp : Application() {
     val reports by lazy {
         ReportDelivery(ReportJournal(filesDir), Executors.newSingleThreadExecutor(), mainExecutor)
     }
+    val activities by lazy { LocalActivities(ActivityDb(this), Executors.newSingleThreadExecutor(), mainExecutor) }
+    val activitySharing by lazy {
+        val store=ReportStore(java.io.File(filesDir,"reports"),activity=true)
+        ActivitySharing(activities,AndroidExerciseGateway(this),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+kotlinx.coroutines.Dispatchers.Main.immediate),
+            {text -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {store.save(text)}},
+            {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {store.latest()}})
+    }
+    var autoSuppressed = false
     var strapRemembered by mutableStateOf(false)
         internal set
     override fun onCreate() {
@@ -108,8 +117,10 @@ class CollectionService : Service() {
             val session = running ?: return
             if (!session.active) return
             session.tick()
+            app.activities.tick()
             if (!session.active) return
             val label = when {
+                app.activities.active != null -> if (session.freshness == Quality.FRESH) "Recording activity" else "Activity · waiting for heart rate"
                 session.streaming -> when (session.freshness) {
                     Quality.FRESH -> "Collecting"
                     Quality.STALE -> "Connected · waiting for data"

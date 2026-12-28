@@ -3,7 +3,7 @@ package dev.helix
 enum class Availability(val label: String) {
     AVAILABLE("Available"),
     WITHHELD("Totals withheld · overlapping or boundary-crossing records"),
-    NO_RECORDS("No readings from this source in these seven days"),
+    NO_RECORDS("No readings from this source in this period"),
     PERMISSION("Allow read access in Health Connect, then refresh"),
     UNSUPPORTED("This Health Connect feature is unavailable"),
     UNVERIFIED("Could not verify the source total · sync and refresh"),

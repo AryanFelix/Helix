@@ -22,7 +22,7 @@ fun Snapshots.forSession(tile: Tile, main: Point): Point? {
     val (spans, spanState) = get(Tile.MAIN_SPAN_V2) ?: return null
     if (series == null || spans == null || series.zone != spans.zone || series.first != spans.first) return null
     // A failed dependency can leave a median for a previous version of the same session.
-    if (tile == Tile.SESSION_HRV_V2 && (state != "COMPLETE" || spanState != "COMPLETE")) return null
+    if (tile in setOf(Tile.SESSION_HRV_V2, Tile.SLEEP_HR_MEAN_V1) && (state != "COMPLETE" || spanState != "COMPLETE")) return null
     val index = spans.days.indexOf(main)
     val candidate = series.days.getOrNull(index) ?: return null
     return candidate.takeIf { it.at == main.at && !it.missing }
@@ -52,6 +52,7 @@ fun Point?.display(tile: Tile): String {
             else -> "%.0f m".format(value)
         }
         Tile.STEPS -> "%,d".format(value.toLong())
+        Tile.SLEEP_HR_MEAN_V1 -> "%.1f bpm".format(value)
         Tile.HEART_RATE, Tile.RESTING_HEART_RATE -> "${value.toLong()} bpm"
         Tile.SPO2 -> "%.1f%%".format(value)
         Tile.SKIN -> "%.1f °C".format(value)
@@ -65,6 +66,7 @@ val titles = linkedMapOf(
     Tile.MAIN_SPAN_V2 to "Main session span",
     Tile.SESSION_HRV_V2 to "Session HRV median",
     Tile.HRV to "Latest HRV",
+    Tile.SLEEP_HR_MEAN_V1 to "Heart rate during sleep",
     Tile.RESTING_HEART_RATE to "Resting heart rate",
     Tile.EXERCISE to "Workouts",
     Tile.ACTIVE_CALORIES to "Active energy",
@@ -81,6 +83,7 @@ fun definition(tile: Tile) = when (tile) {
     Tile.MAIN_SPAN_V2 -> "Longest session ending on this date, including awake time. Clipped at the import boundaries."
     Tile.ASLEEP_V2 -> "Time marked sleeping, light, deep or REM in the main session. Awake and out-of-bed periods take priority. Gaps and unknown stages add no sleep."
     Tile.SESSION_HRV_V2 -> "Helix median of Zepp RMSSD readings within the main session, including awake periods. Requires sleep and HRV from one refresh."
+    Tile.SLEEP_HR_MEAN_V1 -> "Arithmetic mean of unique-timestamp Zepp HR observations inside confirmed sleeping stage intervals of the selected main session. Awake, unknown and gaps are excluded. It is not provider resting heart rate or a time-weighted average. Requires sleep and HR from the same refresh."
     Tile.HRV -> "Last Zepp RMSSD reading each day, at any time of day."
     Tile.EXERCISE -> "Completed Zepp sessions count once on their local start date. Elapsed time includes pauses and continues across midnight."
     Tile.ACTIVE_CALORIES, Tile.DISTANCE -> "Selected writer’s daily total across all activity. Active energy excludes basal energy. Overlaps and intervals crossing date or refresh boundaries leave gaps. No amount is assigned to a workout."
@@ -94,7 +97,7 @@ fun statusText(state: String): String = when (state) {
     "COMPLETE" -> ""
     "DENIED", "REVOKED", "ACCESS_ERROR" -> "Access missing · check Health Connect permissions"
     "UNVERIFIED_TOTAL" -> Availability.UNVERIFIED.label
-    "UNSUPPORTED" -> "Unavailable on this device"
+    "UNSUPPORTED" -> "Not available in Health Connect"
     "RATE_LIMIT" -> "Too many requests · try later"
     "LEGACY" -> "Earlier definition · refresh history"
     else -> "Refresh incomplete · try again"
@@ -125,7 +128,7 @@ fun Snapshots.horizon(now: Instant, zone: ZoneId): Horizon {
     val today = steps?.today(now, zone)
     // Compare calendar dates from the same snapshot, even across DST changes.
     val yesterday = if (today == null || focus != Focus.RECAP || today.at > now ||
-        get(Tile.STEPS)?.second != "COMPLETE" || steps.first.plusDays(6) != local.toLocalDate()) null else
+        get(Tile.STEPS)?.second != "COMPLETE" || steps.first.plusDays((steps.days.size - 1).toLong()) != local.toLocalDate()) null else
         steps.weekDays().find { it.date == local.toLocalDate().minusDays(1) }?.reading
             ?.takeIf { it.at == local.toLocalDate().atStartOfDay(zone).toInstant() }
     return Horizon(focus, main,
@@ -133,3 +136,11 @@ fun Snapshots.horizon(now: Instant, zone: ZoneId): Horizon {
         main?.reading?.let { forSession(Tile.SESSION_HRV_V2, it) },
         today, yesterday)
 }
+
+fun Series.recent(count: Int): Series {
+    val skip = (days.size - count).coerceAtLeast(0)
+    val from = first.plusDays(skip.toLong())
+    return copy(days = days.drop(skip), first = from,
+        workouts = workouts.filter { !it.start.atZone(ZoneId.of(zone)).toLocalDate().isBefore(from) })
+}
+fun Snapshots.recent(count: Int): Snapshots = mapValues { (_, value) -> value.first?.recent(count) to value.second }
