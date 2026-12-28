@@ -13,9 +13,11 @@ import java.io.File
 class HistoryPrivacyActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(TextView(this).apply {
-            setPadding(48, 96, 48, 48)
-            setText(R.string.history_privacy)
+        setContentView(android.widget.ScrollView(this).apply {
+            addView(TextView(this@HistoryPrivacyActivity).apply {
+                setPadding(48, 96, 48, 48)
+                setText(R.string.history_privacy)
+            })
         })
     }
 }

@@ -168,6 +168,14 @@ class ActivitySharingTest {
             assertFalse(report.contains("bpm"));assertFalse(report.contains("279"));assertFalse(report.contains("dev.helix"))
         }
     }
+    @Test fun outboundSnapshotIsIdenticalBeforeAndAfterSqliteTimePrecisionRoundTrip() {
+        val first=LocalActivity(1,ActivityKind.RUN,Instant.parse("2026-01-01T23:59:59.123456789Z"),
+            duration=2345,end=ActivityEnd.COMPLETED,clientKey="synthetic-stable-key")
+        val restored=first.copy(started=Instant.ofEpochMilli(first.started.toEpochMilli()))
+        assertEquals(first.exerciseRecord(),restored.exerciseRecord())
+        assertEquals(Instant.parse("2026-01-01T23:59:59.123Z"),first.exerciseRecord().startTime)
+        assertEquals(Instant.parse("2026-01-02T00:00:01.468Z"),first.exerciseRecord().endTime)
+    }
     @Test fun quickStartUsesDistinctRecentTypesAndLabelsFallbacksHonestly() {
         val now=Instant.EPOCH
         val local=listOf(LocalActivity(1,ActivityKind.WALK,now,end=ActivityEnd.COMPLETED),

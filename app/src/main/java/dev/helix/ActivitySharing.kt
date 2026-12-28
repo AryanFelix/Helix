@@ -25,7 +25,9 @@ fun localKind(type: Int): ActivityKind? = ActivityKind.entries.firstOrNull {it.e
 fun LocalActivity.canShare() = end==ActivityEnd.COMPLETED && duration>0 && !shared
 fun LocalActivity.exerciseRecord(): ExerciseSessionRecord {
     require(end==ActivityEnd.COMPLETED && duration>0 && clientKey.isNotBlank())
-    return ExerciseSessionRecord(started,null,started.plusMillis(duration),null,
+    // Use the durable SQLite precision on the first write as well as after process recovery.
+    val start=Instant.ofEpochMilli(started.toEpochMilli())
+    return ExerciseSessionRecord(start,null,start.plusMillis(duration),null,
         Metadata.activelyRecorded(Device(type=Device.TYPE_PHONE),clientKey,1),kind.exerciseType())
 }
 
