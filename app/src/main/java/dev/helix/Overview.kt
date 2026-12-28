@@ -97,7 +97,7 @@ fun statusText(state: String): String = when (state) {
     "COMPLETE" -> ""
     "DENIED", "REVOKED", "ACCESS_ERROR" -> "Access missing · check Health Connect permissions"
     "UNVERIFIED_TOTAL" -> Availability.UNVERIFIED.label
-    "UNSUPPORTED" -> "Unavailable on this device"
+    "UNSUPPORTED" -> "Not available in Health Connect"
     "RATE_LIMIT" -> "Too many requests · try later"
     "LEGACY" -> "Earlier definition · refresh history"
     else -> "Refresh incomplete · try again"

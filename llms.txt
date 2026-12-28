@@ -4,11 +4,13 @@
 
 Repository: https://github.com/AryanFelix/Helix
 Application ID: dev.helix
-Application version: 2.5
+Application version: 2.6
 Code licence: MIT (font notices remain SIL OFL)
 Minimum Android: 13 / API 33
 
 Zepp remains paired and supplies the current upstream historical path. Live collection uses the standard Bluetooth LE Heart Rate service. Historical HRV uses provider RMSSD observations, not BPM-derived intervals. The default history writer is Zepp. Active energy alone permits explicit selection of another writer. Writer identity does not establish wearable identity.
+
+Live HR is first on Home. Local Helix activities use the existing BLE service and separate bounded private storage. They do not merge with Zepp history or write Health Connect. Open Zepp is an explicit app handoff; remote strap workout start is unverified. Metric methods use progressive disclosure, and synthetic motion previews are not hardware benchmarks.
 
 ## Canonical documentation
 
@@ -21,6 +23,8 @@ Zepp remains paired and supplies the current upstream historical path. Live coll
 - [Thirty-day synchronization and personal context](https://github.com/AryanFelix/Helix/blob/main/docs/month-history.md)
 - [Direct Zepp and strap access research](https://github.com/AryanFelix/Helix/blob/main/docs/direct-access.md)
 - [Activity calculations and writer selection](https://github.com/AryanFelix/Helix/blob/main/docs/activity.md)
+- [Local activities and strap control limits](https://github.com/AryanFelix/Helix/blob/main/docs/recording.md)
+- [Native UI review](https://github.com/AryanFelix/Helix/blob/main/design/UI-REVIEW-2.6.md)
 - [Architecture](https://github.com/AryanFelix/Helix/blob/main/docs/architecture.md)
 - [Signing and temporary test builds](https://github.com/AryanFelix/Helix/blob/main/docs/signing.md)
 - [Design system](https://github.com/AryanFelix/Helix/blob/main/DESIGN.md)

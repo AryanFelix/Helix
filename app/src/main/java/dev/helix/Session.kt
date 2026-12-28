@@ -156,6 +156,8 @@ class Session(
         if (reason == EndReason.USER_STOPPED || reason == EndReason.NOTIFICATION_STOPPED)
             (context.applicationContext as? HelixApp)?.autoSuppressed = true
         val snapshot = attempt.finish(elapsedRealtime(), reason, Build.VERSION.SDK_INT) ?: return
+        (context.applicationContext as? HelixApp)?.activities?.finish(
+            interrupted = reason !in setOf(EndReason.USER_STOPPED, EndReason.NOTIFICATION_STOPPED))
         endScan()
         release()
         active = false
@@ -277,6 +279,7 @@ class Session(
                     if (reading == null) diagnostic?.malformedPacket()
                     else {
                         diagnostic?.measurement(received, reading.rrMillis.isNotEmpty(), elapsedRealtime())
+                        (context.applicationContext as? HelixApp)?.activities?.observe(received, reading.bpm)
                         sample = Sample(reading, received, wall)
                         count++
                         if (count == 1L) checkpoint()

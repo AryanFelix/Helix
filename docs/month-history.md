@@ -33,3 +33,5 @@ Use the existing selected main session. Resolve stage intervals with the existin
 Confirmed by source inspection of AndroidX connect-client 1.1.0, Apache-2.0, archive digest recorded in history.md. ChangesTokenRequest supports record-type and origin filtering. HealthConnectClient documents changes, deletion events, pagination and token expiry after 30 days. ReadRecordsRequest supports paginated bounded reads. Automated tests use synthetic records and tokens. Physical behaviour, battery efficiency and Zepp freshness still require phone evidence.
 
 Private token strings, scopes, origins, record IDs, values and windows never enter technical reports. No hash of health inputs is exported.
+
+The 2.6 UI puts calculations behind labelled explanations and keeps concise comparisons, date, coverage and freshness visible. Date selection survives same-window refreshes. No context, baseline or synchronization definition changed.

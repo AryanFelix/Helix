@@ -2,7 +2,7 @@
 
 **Install → Open Helix → allow the reads you want → view Home and Trends.**
 
-For temporary 2.5 builds use the [PHONE-TEST installation guide](../README.md#install-a-test-apk). Extract the ZIP and verify `helix-2.5-debug.apk.sha256`, then open the APK. Temporarily allow installation from that file app and revoke **Install unknown apps** afterward. Optional trusted-computer alternative is `adb install -r helix-2.5-debug.apk`. Android cannot install UNSIGNED-INSPECTION. Certificates may differ between temporary builds. A signature conflict can require reinstalling, which removes Helix’s cache, reports, setup and saved strap. Keep Zepp paired.
+For temporary 2.6 builds use the [PHONE-TEST installation guide](../README.md#install-a-test-apk). Extract the ZIP and verify `helix-2.6-debug.apk.sha256`, then open the APK. Temporarily allow installation from that file app and revoke **Install unknown apps** afterward. Optional trusted-computer alternative is `adb install -r helix-2.6-debug.apk`. Android cannot install UNSIGNED-INSPECTION. Certificates may differ between temporary builds. A signature conflict can require reinstalling, which removes Helix’s cache, recorded activities, reports, setup and saved strap. Keep Zepp paired.
 
 ## Normal use
 
@@ -29,3 +29,11 @@ One earlier API 37 trial demonstrated roughly 33 minutes of background measureme
 Physical validation can use the normal flows above and share only automatic sanitized reports privately. Range loss, Zepp coexistence, longer screen-off use, Samsung sleeping-app policies, other firmware and battery impact remain separate device-specific work. Default battery settings are sufficient for initial use; no exemption is required. The Android active-app Stop control may kill the process without final callbacks; use Helix Stop for a complete report. Visibility counters cannot distinguish screen lock from switching apps.
 
 Actual phone upgrades preserving cache and reports remain unverified. After later [owner signing setup](signing.md), main release artifacts contain only `helix.apk` and its checksum and must match the public certificate pin. Transition from a runner certificate requires one migration reinstall. Later protected updates should use a higher version with that same certificate and preserve local data. Do not uninstall to force an unexplained protected-signature conflict.
+
+## Live-first interface and activities
+
+Live heart rate now appears first on Home. **Connect → Start an activity → choose type → Start recording → use other apps → return → Finish activity.** Finish keeps live collection on. Stop live on Home or Stop and save in the notification ends both the activity and BLE collection. A timer can include gaps; HR averages include only received readings. No calorie or distance estimate is added. Recent Helix activities and their deletion action are on this page, separate from imported Zepp sessions.
+
+For the strap’s own workout controls use **Activities → Start on the strap → Open Zepp**, then operate Zepp. The handoff does not prove a workout started and exact firmware controls remain unverified. Keep pairing intact. No checklist or health transcription is needed. Sanitized Bluetooth/history sharing remains in Diagnostics and contains no local activity values or schedules.
+
+Details now show short comparisons and expandable Sleep/Data details and About sections. The icon mark is smaller and boot movement is shorter/eased. Synthetic previews do not establish real-phone motion smoothness, activity checkpoint reliability, Samsung screen-off behaviour or battery efficiency. A process interruption recovers the last activity checkpoint as incomplete and never restarts the workout.

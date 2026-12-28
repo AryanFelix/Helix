@@ -37,3 +37,5 @@ The hosted docs.zepp.com page returned proxy HTTP 403, so the official GitHub do
 - Raw PPG, accelerometer streams, proprietary BioCharge/readiness and training scores remain unproven external inputs.
 
 The current implementation adds a clearly labelled mean of observed heart-rate samples during confirmed sleeping stages. It uses already-imported Zepp heart-rate and sleep records. It is neither provider resting heart rate nor a new direct sensor.
+
+The [activity-start investigation](recording.md#strap-side-workout-control) inspected the official Zepp Workout sensor and Workout Extension documentation. Neither establishes an Android remote-start API for Helio Strap. A private Helix recorder and explicit Open Zepp handoff are implemented. No private command, key extraction or pairing change is attempted.

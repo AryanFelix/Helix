@@ -48,3 +48,9 @@ Automatic updates reuse existing grants after cache restoration. Visible entry a
 The weekly average is the arithmetic mean of available daily dashboard summaries in the retained snapshot, never an all-observation average. Its count is shown. For totals and workout counts, the last partial date is excluded. Missing dates do not become zero. A real recorded zero contributes. Sleep context keeps the existing recorded-time and span definitions separate. Session HRV averages the existing daily session medians, without recomputing a weekly RMSSD.
 
 The selected-day comparison uses at least four earlier comparable daily summaries in that snapshot. The recent middle range is their 25th through 75th percentiles, using linear interpolation at (n−1)p. It is a personal descriptive range. It is not a clinical normal range or a readiness score. Partial daily totals do not receive a range comparison. Provider isolation and the original snapshot freshness labels remain in effect. General improvement tips are educational and do not interpret a reading as a diagnosis. None of these values or comparisons enter reports.
+
+## Separate local recordings and detail presentation
+
+Explicitly recorded Helix activities have separate storage and deletion described in recording.md. They do not change the imported source or its totals. Universal database backup exclusions cover both databases. None of the new session data enters reports.
+
+The 2.6 detail UI uses compact average/reference and week comparisons with expandable definitions, stages and source timing. Existing calculations are unchanged. Measurement/session age and import age remain separate. An inspected date survives a refresh of the same date window. A retained partial date is described as partly recorded, without calling it Today.

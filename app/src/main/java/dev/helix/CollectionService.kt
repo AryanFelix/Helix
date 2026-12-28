@@ -15,6 +15,7 @@ class HelixApp : Application() {
     val reports by lazy {
         ReportDelivery(ReportJournal(filesDir), Executors.newSingleThreadExecutor(), mainExecutor)
     }
+    val activities by lazy { LocalActivities(ActivityDb(this), Executors.newSingleThreadExecutor(), mainExecutor) }
     var autoSuppressed = false
     var strapRemembered by mutableStateOf(false)
         internal set
@@ -109,8 +110,10 @@ class CollectionService : Service() {
             val session = running ?: return
             if (!session.active) return
             session.tick()
+            app.activities.tick()
             if (!session.active) return
             val label = when {
+                app.activities.active != null -> if (session.freshness == Quality.FRESH) "Recording activity" else "Activity · waiting for heart rate"
                 session.streaming -> when (session.freshness) {
                     Quality.FRESH -> "Collecting"
                     Quality.STALE -> "Connected · waiting for data"

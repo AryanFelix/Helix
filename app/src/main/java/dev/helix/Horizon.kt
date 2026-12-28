@@ -129,7 +129,7 @@ fun SignalRow(tile: Tile, title: String, subtitle: String, point: Point?, series
                 Text(subtitle, color = muted, style = MaterialTheme.typography.bodySmall)
                 if (!roomy) Text(point.display(tile), fontFamily = numerals, fontSize = 24.sp)
             }
-            if (roomy && point != null && point.display(tile).length <= 10) {
+            if (roomy && point != null && series.days.size <= 7 && point.display(tile).length <= 10) {
                 Sparkline(tile, series)
                 Spacer(Modifier.width(12.dp))
             }
@@ -203,7 +203,7 @@ fun HorizonHome(data: Snapshots, now: Instant, energyLabel: String = "Zepp", ope
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(if (tile == Tile.ACTIVE_CALORIES) "Active energy\n$energyLabel" else titles.getValue(tile), Modifier.weight(1f), color = muted)
                     Spacer(Modifier.width(12.dp))
-                    Text(point.display(tile), Modifier.weight(1.3f), color = tile.tone(),
+                    Text(point.display(tile), color = tile.tone(),
                         fontFamily = numerals, fontSize = 21.sp)
                     GlyphIcon(Glyph.NEXT, muted)
                 }

@@ -1,8 +1,18 @@
-# Everyday history handover · Helix 2.5
+# Live-first interface and activities · Helix 2.6
 
-Development branch `feature/everyday-history` starts from main `0ed10945d6bd15f477bae32831295640d1541180`, the merge of [PR #2](https://github.com/AryanFelix/Helix/pull/2). Remote main matched at resumption. This milestone is for a new review PR, with no automatic merge. Implementation, CI publication and physical validation remain separate.
+Development branch `feature/everyday-history` starts from main `0ed10945d6bd15f477bae32831295640d1541180`, the merge of [PR #2](https://github.com/AryanFelix/Helix/pull/2). Remote main matched at resumption. This work continues the open review PR #3, with no automatic merge. Implementation, CI publication and physical validation remain separate.
 
-## Implemented
+## Current refinement
+
+Continues PR #3 from inspected remote/local head 0475b97d1702a5e63b879f99064ca914daa36406. No later remote work was present. PR remains open; no merge authorization applies to this milestone.
+
+Live HR now leads Home. Metric methods/stages/source windows use progressive disclosure with plain-language summaries. Measurement/session age remains separate from history update time. Same-window imports retain the selected chart date. Smaller icon, 900 ms eased draw-layer brand motion and fewer layout transitions address specific source-level issues without claiming phone frame-rate validation. See [native review](../design/UI-REVIEW-2.6.md).
+
+[Local activity recording](recording.md) is explicit, separate from imported Zepp history, privately checkpointed and bounded to 30 records. The existing service owns timer/samples. Both Stop paths finish once. Load/save/deletion errors are distinct and retryable. Interrupted recovery uses only durable elapsed progress. No new permissions, Internet, routes, upstream writes or vendor commands. Open Zepp is a handoff, with remote strap start still unverified.
+
+Local verification passed `./gradlew --offline :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug`, all 97 synthetic tests with no failures/errors/skips, and lint with zero errors and the existing target-35 warning. The 14-scene native preview and deterministic boot-frame sequence were reviewed, including 150% text, retained permissions, stale/disconnected states, activity UI and the smaller icon. Regression coverage includes distinct/absent observations, bounded checkpoint I/O, idempotent finish, storage retries, interrupted recovery, retention/deletion, service-owned hidden timing, notification Stop privacy and disabled animations. Exact-head CI and its downloaded artifact comparison must pass before delivery. Permanent signing stays deferred. Protected distribution is unchanged; the existing branch validation channel now packages 2.6 (13). Synthetic frames are not phone performance or hardware validation.
+
+## Previous 2.5 foundation
 
 - MIT licence approved by the owner, first-run project/privacy explanation and native brand sequence. Returning-entry work can run during the animation. Rotation preserves setup and launch state.
 - Optional visible-entry live collection after setup consent, adjustable in Diagnostics. Saved subscribed addresses take priority. Unique-name discovery is a heuristic with manual fallback, not an identity guarantee. Stop does not restart merely on tab changes, sharing or return to the same Activity.
@@ -12,7 +22,7 @@ Development branch `feature/everyday-history` starts from main `0ed10945d6bd15f4
 
 Read [month synchronization and definitions](month-history.md), [privacy](history.md), [sleep](sleep.md), [activity](activity.md), [architecture](architecture.md) and [direct-access research](direct-access.md). Zepp remains the upstream history writer and the place for device controls. Health Connect is local Android storage, not a Google Health cloud connection. Broader third-party device claims and old REST documentation do not establish a current Helio API for Helix. No private authentication was implemented.
 
-## Verification
+## Previous 2.5 verification
 
 `./gradlew --offline :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug` is the required local check. The completed run passed 89 tests with no failures/errors/skips, debug and unsigned release assembly, and lint with zero errors. Only the existing target-35 warning remains after documented explicit-commit handling. Final-head CI must independently pass before delivery. Synthetic tests cover parser, service/report lifecycle, bounded paging, source isolation, permission loss, updates/deletions, date boundaries, metric calculations, v4-to-v5 preservation and atomic sync invalidation. New foreground tests exercise minute cadence, cancellation, unchanged-report preservation and launch/recreation/Stop state. Review fixed the fast prepare/read job handoff so hiding cancels the active read, and rapid return waits for cancellation finalization before checking again. These are simulations at API 35, not physical API 37 validation.
 

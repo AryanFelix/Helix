@@ -56,3 +56,7 @@
 ## December 28 update
 
 The current [direct-access research](direct-access.md) pins newer primary documentation and records licence/access limits. Helix 2.5 adds no additional direct sensor protocol. Its 30-date history, foreground change checks and derived asleep HR mean use existing read grants and remain awaiting new phone evidence. The historical matrix above is scoped to its inspected revisions, not universal current support.
+
+## Local activity and remote start · 2.6
+
+Confirmed by source inspection and synthetic tests only. Helix can label/time its own live-BLE activity and keep a private HR summary, with no added data access route. [Official workout API review](recording.md#strap-side-workout-control) does not verify a remotely controllable Helio workout mode. Open Zepp opens the installed app only. Firmware-specific workout controls, coexisting connections, new local-recording behaviour and export still await phone evidence. No actual report or screenshot is committed.

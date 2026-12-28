@@ -1,8 +1,23 @@
 # Changelog
 
-User-facing changes are recorded here. Version labels describe implemented app milestones. They do not imply a permanently signed release or universal phone validation. Current application version is 2.5.
+User-facing changes are recorded here. Version labels describe implemented app milestones. They do not imply a permanently signed release or universal phone validation. Current application version is 2.6.
 
 ## Unreleased
+
+### Added for 2.6 (implementation under review)
+
+- Live heart rate becomes the first Home signal, with a direct activity entry point.
+- Private Helix activity sessions, elapsed timer, live-HR mean/min/max, 15-second checkpoints, interrupted recovery and 30-session retention. Finish keeps BLE connected; collection Stop finishes both.
+- Explicit Open Zepp handoff. A remote strap workout-start interface remains unverified.
+- Native UI review with pinned Impeccable, UI UX Pro Max and official Android skills, plus synthetic large-text, missing/retained and recording previews.
+
+### Changed for 2.6
+
+- Shorter eased draw-layer boot motion, a fade into prepared content and fewer layout animations. Real-phone frame timing remains unmeasured.
+- Smaller adaptive/monochrome launcher mark. Compact metric comparisons and expandable details/help retain calculation definitions and freshness labels.
+- Grouped Diagnostics settings and plainer language. Imported-history refresh no longer resets an inspected date solely because the import timestamp changes.
+- Temporary validation bundles are named for 2.6 (13). Permanent signing remains deferred.
+
 
 ### Added for 2.5 (implementation under review)
 

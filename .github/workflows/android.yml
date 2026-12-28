@@ -74,8 +74,8 @@ jobs:
         with:
           name: PHONE-TEST-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            validation/PHONE-TEST/helix-2.5-debug.apk
-            validation/PHONE-TEST/helix-2.5-debug.apk.sha256
+            validation/PHONE-TEST/helix-2.6-debug.apk
+            validation/PHONE-TEST/helix-2.6-debug.apk.sha256
             validation/PHONE-TEST/BUILD.txt
             validation/PHONE-TEST/NOTICE.txt
           if-no-files-found: error
@@ -103,8 +103,8 @@ jobs:
         with:
           name: UNSIGNED-INSPECTION-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            validation/UNSIGNED-INSPECTION/helix-2.5-release-unsigned.apk
-            validation/UNSIGNED-INSPECTION/helix-2.5-release-unsigned.apk.sha256
+            validation/UNSIGNED-INSPECTION/helix-2.6-release-unsigned.apk
+            validation/UNSIGNED-INSPECTION/helix-2.6-release-unsigned.apk.sha256
             validation/UNSIGNED-INSPECTION/BUILD.txt
             validation/UNSIGNED-INSPECTION/NOTICE.txt
           if-no-files-found: error

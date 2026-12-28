@@ -1,7 +1,9 @@
 package dev.helix
 
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 
 class PersonalBaseline(val median: Double, val count: Int)
 fun Series.baseline(tile: Tile, selected: Int): PersonalBaseline? {
@@ -22,22 +24,24 @@ fun Series.compareWeeks(tile: Tile): WeekComparison {
 
 @Composable
 fun LongerContext(series: Series, tile: Tile, selected: Int) {
-    val baseline = series.baseline(tile, selected)
-    if (tile in setOf(Tile.HRV, Tile.SESSION_HRV_V2, Tile.RESTING_HEART_RATE, Tile.SLEEP_HR_MEAN_V1)) {
-        Text("PERSONAL REFERENCE", style = MaterialTheme.typography.titleSmall)
-        if (baseline == null) Text("At least 14 earlier recorded days are needed. Missing days stay missing.", color = muted)
-        else {
-            Text(Point(series.imported, baseline.median).display(tile), style = MaterialTheme.typography.headlineMedium)
-            Text("Median of ${baseline.count} earlier daily summaries within 28 dates. A descriptive reference, not a clinical target.", color = muted, style = MaterialTheme.typography.bodySmall)
-        }
+    series.baseline(tile, selected)?.let {
+        SummaryValue("Your usual level", Point(series.imported, it.median).display(tile), note = "${it.count} earlier days")
     }
-    if (series.days.size >= 14) {
-        val weeks = series.compareWeeks(tile)
-        Text("WEEK TO WEEK", style = MaterialTheme.typography.titleSmall)
-        Text("${weeks.recentDays}/7 recent · ${weeks.priorDays}/7 prior recorded dates", color = muted)
-        if (weeks.recent != null && weeks.prior != null) {
-            Text("${Point(series.imported, weeks.recent).display(tile)} average · ${Point(series.imported, weeks.prior).display(tile)} prior average")
-            Text(if (tile in dailyTiles) "Completed dates only. All seven dates in each period must have records." else "Available daily summaries. Measurement contexts can differ.", color = muted, style = MaterialTheme.typography.bodySmall)
-        } else Text("Not enough comparable dates to show both averages.", color = muted)
+    WeekComparisonView(series, tile)
+}
+
+@Composable
+fun WeekComparisonView(series: Series, tile: Tile) {
+    if (series.days.size < 14) return
+    val weeks = androidx.compose.runtime.remember(series, tile) { series.compareWeeks(tile) }
+    HorizontalDivider()
+    Text("Week by week", style = MaterialTheme.typography.titleMedium)
+    androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxWidth(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
+        SummaryValue(if (tile in dailyTiles) "Last 7 full days" else "Latest 7 days",
+            weeks.recent?.let { Point(series.imported, it).display(tile) } ?: "—",
+            modifier = androidx.compose.ui.Modifier.weight(1f), note = "${weeks.recentDays} days with data")
+        SummaryValue("7 days before", weeks.prior?.let { Point(series.imported, it).display(tile) } ?: "—",
+            modifier = androidx.compose.ui.Modifier.weight(1f), note = "${weeks.priorDays} days with data")
     }
 }

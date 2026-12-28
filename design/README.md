@@ -1,3 +1,13 @@
+# Live-first interface and activities · 2.6
+
+[Native review, pinned skills and limits](UI-REVIEW-2.6.md) · [Home/details/Diagnostics](polish-overview.png) · [Activities/Trends/icon](polish-activities.png) · [150% text](polish-large.png) · [Missing and retained states](polish-states.png) · [Simulated boot frames](boot-motion.gif)
+
+All data is synthetic. Production Compose components run in Robolectric API 35 native graphics. Home includes the actual navigation shell; other scenes use a native host. The GIF drives the production overlay through deterministic progress, not measured phone frame times. System-disabled motion is tested independently. No phone screenshot or reading is committed.
+
+Reproduce with the harness procedure below using PolishRender instead of ConceptRender. It writes /tmp/polish-0.png through /tmp/polish-13.png and /tmp/boot-frame-00.png through /tmp/boot-frame-30.png. Scenes cover Home, sleep/HRV details, Diagnostics, local activities, Trends, larger text, the launcher mark, retained permissions, stale and disconnected/empty states. Remove the temporary test-source copy afterward. Only this optional harness renders frames; the regression suite contains no screenshot recording.
+
+The earlier 2.5 and original design records follow.
+
 # Everyday launch and month context · 2.5
 
 ![Native synthetic logo sequence and first-run project and privacy introduction](everyday-launch.png)

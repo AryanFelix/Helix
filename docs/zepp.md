@@ -27,3 +27,5 @@ For device features, first identify public APIs and firmware support, then test 
 ## Everyday history milestone
 
 The 2.5 implementation adds onboarding, optional visible-launch connection, foreground minute change checks, 30-date views, grouped Trends and descriptive personal references. The separate [direct-access review](direct-access.md) distinguishes supported standard Bluetooth, old official cloud documentation and third-party claims. Next candidates are nap/session browsing and carefully evidenced trend context. No new proprietary score or control path is implied.
+
+The 2.6 activity path records locally from live HR or hands off to Zepp. A true remote strap start remains pending a documented supported interface. No private protocol investigation is included. Future activity work can evaluate phone results, individual session management and defensible source association before any new dashboard totals.

@@ -3,6 +3,8 @@ package dev.helix
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
@@ -11,34 +13,74 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
+fun brandDisplacement(progress: Float): Float = when {
+    progress < .12f -> 0f
+    progress < .38f -> FastOutSlowInEasing.transform(((progress - .12f) / .26f).coerceIn(0f, 1f))
+    progress < .62f -> 1f
+    else -> 1f - FastOutSlowInEasing.transform(((progress - .62f) / .38f).coerceIn(0f, 1f))
+}
+
+fun brandWordAlpha(progress: Float) = LinearOutSlowInEasing.transform(((brandDisplacement(progress) - .65f)/.35f).coerceIn(0f,1f))
+
+@Composable fun BootBrand(progress: Float) = BootBrand { progress }
 
 @Composable
-fun BootBrand(progress: Float) {
-    val displaced = when {
-        progress < .15f -> 0f
-        progress < .35f -> (progress - .15f) / .20f
-        progress < .72f -> 1f
-        else -> ((1f - progress) / .28f).coerceIn(0f,1f)
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("HELIX", fontFamily = numerals, fontSize = 46.sp, letterSpacing = 5.sp,
-            modifier = Modifier.offset(x = 24.dp).graphicsLayer { alpha = displaced })
-        Icon(painterResource(R.drawable.ic_helix), contentDescription = "Helix",
-            modifier = Modifier.size(56.dp).offset(x = (-76 * displaced).dp), tint = MaterialTheme.colorScheme.onSurface)
+fun BootBrand(progress: () -> Float) {
+    androidx.compose.ui.layout.Layout(modifier = Modifier.fillMaxSize(), content = {
+        Icon(painterResource(R.drawable.ic_helix), "Helix", Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onSurface)
+        Text("HELIX", fontFamily = numerals, fontSize = 40.sp, letterSpacing = 4.sp, maxLines = 1)
+    }) { children, constraints ->
+        val icon = children[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val gap = 12.dp.roundToPx()
+        val word = children[1].measure(constraints.copy(minWidth = 0, minHeight = 0,
+            maxWidth = (constraints.maxWidth - icon.width - gap).coerceAtLeast(0)))
+        val left = (constraints.maxWidth - icon.width - gap - word.width) / 2
+        val travel = (constraints.maxWidth - icon.width) / 2 - left
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            icon.placeRelativeWithLayer(left, (constraints.maxHeight - icon.height) / 2) {
+                translationX = travel * (1f - brandDisplacement(progress()))
+            }
+            word.placeRelativeWithLayer(left + icon.width + gap, (constraints.maxHeight - word.height) / 2) {
+                alpha = brandWordAlpha(progress())
+            }
+        }
     }
 }
 
 @Composable
 fun LaunchScreen(state: LaunchState, busy: Boolean, beginPermissions: () -> Unit, continueBluetooth: () -> Unit,
                  openGitHub: () -> Unit, content: @Composable () -> Unit) {
-    if (!state.brandDone) {
-        val progress = remember { Animatable(0f) }
-        LaunchedEffect(Unit) {
-            if (ValueAnimator.areAnimatorsEnabled()) progress.animateTo(1f, tween(1250, easing = LinearEasing))
+    val progress = remember { Animatable(if (state.brandDone) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!state.brandDone) {
+            if (ValueAnimator.areAnimatorsEnabled()) progress.animateTo(1f, tween(900, easing = LinearEasing))
             state.brandDone = true
         }
-        BootBrand(progress.value)
-    } else if (state.complete) content()
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(if(state.brandDone) Modifier else Modifier.clearAndSetSemantics {}) {
+            SetupContent(state, busy, beginPermissions, continueBluetooth, openGitHub, content)
+        }
+        if (!state.brandDone) BrandOverlay { progress.value }
+    }
+}
+
+@Composable
+fun BrandOverlay(progress: () -> Float) {
+    Box(Modifier.fillMaxSize()
+        .graphicsLayer { alpha = 1f - LinearOutSlowInEasing.transform(((progress() - .82f)/.18f).coerceIn(0f,1f)) }
+        .background(MaterialTheme.colorScheme.background)
+        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
+        BootBrand(progress)
+    }
+}
+
+@Composable
+private fun SetupContent(state: LaunchState, busy: Boolean, beginPermissions: () -> Unit, continueBluetooth: () -> Unit,
+                         openGitHub: () -> Unit, content: @Composable () -> Unit) {
+    if (state.complete) content()
     else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.Center) {
         Icon(painterResource(R.drawable.ic_helix), null, Modifier.size(48.dp), tint = lime)
         Spacer(Modifier.height(24.dp))
@@ -59,8 +101,8 @@ fun LaunchScreen(state: LaunchState, busy: Boolean, beginPermissions: () -> Unit
                 Text("Helix has no backend, account or Internet permission. Its health data stays in private local storage. Opening GitHub and sharing a report are deliberate external actions. Zepp controls its own synchronization.", color = muted)
                 Text("Screenshots are allowed and may contain your health data.", color = muted)
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Start live tracking when I open Helix", Modifier.weight(1f).padding(end = 12.dp))
                     Switch(state.autoConnect, { state.autoConnect = it })
-                    Text("Start live tracking when I open Helix", Modifier.padding(start = 12.dp))
                 }
                 Button(beginPermissions, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("CONTINUE TO PERMISSIONS") }
             }
