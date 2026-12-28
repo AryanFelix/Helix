@@ -89,40 +89,12 @@ private fun WeekPlot(series: Series, tile: Tile, now: Instant) {
     val width = 48.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Text(day.date.format(dayFormat), style = MaterialTheme.typography.titleMedium)
     if (tile in dailyTiles && selected == 6) Text("Partial day · through refresh", color = muted)
-    Text(day.reading.display(tile), style = MaterialTheme.typography.headlineMedium, color = tone, fontFamily = numerals)
+    Text(day.reading.display(tile), style = MaterialTheme.typography.displayMedium, color = tone, fontFamily = numerals)
     if (high != null && high.value != low?.value) Text("High · ${high.display(tile)}", style = MaterialTheme.typography.labelMedium)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cell = maxOf(width, maxWidth / 7)
-        Row(Modifier.horizontalScroll(rememberScrollState(Int.MAX_VALUE))) {
-            days.forEachIndexed { index, entry ->
-                val active = index == selected
-                val ink = tone
-                Column(Modifier.width(cell).background(if (active) tone.copy(alpha = .14f) else Color.Transparent, CircleShape)
-                    .selectable(active, onClick = { selected = index })
-                    .clearAndSetSemantics {
-                        contentDescription = "${entry.date.format(dayFormat)}, ${entry.reading.display(tile)}"
-                        this.selected = active
-                        onClick { selected = index; true }
-                    }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.height(126.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        val reading = entry.reading
-                        if (reading == null || low == null || high == null) Text("—")
-                        else {
-                            Box(Modifier.width(1.dp).height(106.dp).background(ink.copy(alpha = .24f)))
-                            val fraction = if (low.value == high.value) .5f
-                                else ((reading.value - low.value) / (high.value - low.value)).toFloat()
-                            Box(Modifier.offset(y = 106.dp * (.5f - fraction)).size(if (active) 16.dp else 11.dp)
-                                .background(ink, CircleShape))
-                        }
-                    }
-                    Text(entry.date.format(DateTimeFormatter.ofPattern("EEEEE")), style = MaterialTheme.typography.labelMedium)
-                    Text(entry.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium)
-                }
-            }
-        }
-    }
+    HistoryChart(series, tile, selected) { selected = it }
     if (low != null && high?.value != low.value) Text("Low · ${low.display(tile)}", style = MaterialTheme.typography.labelMedium)
     Text("Tap a day to inspect · — means unavailable", style = MaterialTheme.typography.bodySmall)
+    MetricMeaning(series, tile, selected)
     day.point?.let { point ->
         if (point.detail.isNotBlank()) Text(point.detail)
         if (tile !in dailyTiles) {
@@ -177,7 +149,7 @@ fun EnergyPicker(options: List<EnergyChoice>, selected: EnergyChoice, complete: 
             Text(if (expanded) "Close sources" else "Choose source")
         }
         if (expanded) {
-            Text("One writer at a time. An app name does not identify a wearable. Switching clears only cached active energy. Refresh on Home after choosing.")
+            Text("One writer at a time. An app name does not identify a wearable. Switching clears only cached active energy. Helix updates after you choose.")
             if (!complete) Text("Source list incomplete · refresh history to check again.", color = muted)
             for (choice in options) {
                 val active = choice.origin == selected.origin

@@ -25,3 +25,9 @@ SQLite v4 adds one private energy choice with Zepp as the implicit default for e
 ## Delivery and roadmap
 
 [Protected releases](signing.md) come only from reviewed main commits. Verification, signing, device access and phone update continuity are independent evidence. Next evaluate [activity coverage and device controls](zepp.md) without changing pairing. Firmware, battery cost, multi-day reliability and coexisting Bluetooth centrals still need device-specific evidence.
+
+## Everyday access
+
+A confirmed subscription stores one private Bluetooth address in noBackupFilesDir with an atomic file. Start scans normally and connects only when that exact hint is seen. Failed scans keep the hint and allow manual selection. No pairing change or silent service startup. A rotating BLE address can require choosing again. Reinstalling removes the hint. Notifications and reports contain no address.
+
+MainActivity reports visibility to HistoryCheck. After restoring the cache, the view model checks freshness on entry. Automatic reads use existing per-type grants, never launch a permission dialog, and share the existing two-minute cancellation and report path. A 15-minute attempt cooldown suppresses repeated work during recreation, share sheets or rapid return. A fresh cache skips the read. Foreground-only Health Connect queries stop on hiding. BLE remains owned by the foreground service.

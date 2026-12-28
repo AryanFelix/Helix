@@ -51,3 +51,7 @@ Sync Zepp normally. **Refresh history → approve reads if asked → view dashbo
 In Diagnostics use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. Leave Zepp paired.
 
 Refresh twice with Helix still open to exercise the comparison. No manual transcription is needed. Check that the selected session, stage coverage, window and observation count make sense privately. A changed upstream record or clipped window can make repeat comparison unavailable. Share the technical file only.
+
+## Everyday flow
+
+Open Helix after granting history access once. A stale cache updates automatically while the app remains visible. Manual refresh still works. After a successful strap subscription, Stop and reopen Helix. Start should find the remembered strap. If its address changed or it is unavailable, selection remains possible. Forget saved strap in Diagnostics clears the private hint. Temporary APK reinstalls erase app memory. These changes await physical phone validation. No manual transcription is required.

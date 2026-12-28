@@ -42,12 +42,29 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 energy = choice
                 activityResults = emptyList()
                 lastChecks = ""
-                message = "Energy source changed. Refresh history on Home. Previous reports are unchanged."
+                message = "Energy source changed. Updating history…"
             } else message = "Dashboard storage error. Source unchanged."
             busy = false
+            if (ok && visible) start(automatic = true) {}
         }
     }
 
+    private val automatic = AutomaticHistory()
+    private var visible = false
+    private var restored = false
+
+    fun foreground(shown: Boolean) {
+        visible = shown
+        if (!shown) cancel() else refreshIfNeeded()
+    }
+
+    private fun refreshIfNeeded() {
+        if (!visible || !restored || busy || !automatic.due(dashboard, java.time.Instant.now(),
+                java.time.ZoneId.systemDefault(), android.os.SystemClock.elapsedRealtime())) return
+        start(automatic = true) {}
+    }
+
+    internal var createClient: (String) -> HistoryClient = { HistoryClient(it) }
     private val checks = CalculationChecks()
     private fun database() = DashboardDb(getApplication<Application>())
     fun clear() {
@@ -66,6 +83,7 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
     }
 
     private val store = ReportStore(File(app.filesDir, "reports"), history = true)
+    private var reading = false
     private var client: HistoryClient? = null
     private var task: Job? = null
     var file by mutableStateOf<File?>(null)
@@ -96,22 +114,33 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 dashboard = data
             }
             busy = false
+            restored = true
+            refreshIfNeeded()
             val previous = withContext(Dispatchers.IO) { runCatching { store.latest() }.getOrNull() }
             if (file == null) file = previous
         }
     }
 
-    fun start(request: (Set<String>) -> Unit) {
+    fun start(automatic: Boolean = false, request: (Set<String>) -> Unit) {
         if (busy) return
         busy = true
+        this.automatic.attempted(android.os.SystemClock.elapsedRealtime())
         message = "Checking Health Connect…"
-        val source = HistoryClient(energy.origin)
+        val source = createClient(energy.origin)
         client = source
         task = viewModelScope.launch {
             try {
                 val needed = withContext(Dispatchers.IO) { source.prepare(getApplication()) }
                 if (needed.isEmpty()) finish(source)
-                else {
+                else if (automatic) {
+                    val granted = withContext(Dispatchers.IO) { source.granted() }
+                    if (needed.none { it in granted }) {
+                        client = null
+                        this@HistoryCheck.automatic.permissionRecheckAllowed()
+                        busy = false
+                        message = "Allow history access to update automatically."
+                    } else approved()
+                } else {
                     message = "Waiting for Android permissions…"
                     request(needed)
                 }
@@ -124,7 +153,9 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
     }
 
     fun approved() {
+        if (reading) return
         val source = client ?: return
+        reading = true
         message = "Reading seven days…"
         task = viewModelScope.launch {
             val failure = try {
@@ -146,6 +177,7 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
 
     private suspend fun finish(source: HistoryClient, failure: Outcome? = null) {
         client = null
+        reading = false
         val audit = source.audit
         failure?.let { audit.unfinished(it) }
 

@@ -23,7 +23,7 @@
         <package android:name="com.google.android.apps.healthdata"/>
     </queries>
     <application android:name=".HelixApp" android:label="Helix" android:allowBackup="false"
-        android:icon="@drawable/ic_helix" android:dataExtractionRules="@xml/extraction"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:dataExtractionRules="@xml/extraction"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".HistoryPrivacyActivity" android:exported="true">
             <intent-filter>

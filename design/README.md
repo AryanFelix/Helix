@@ -1,3 +1,9 @@
+# Everyday Horizon
+
+[UI study and reference limits](WHOOP-REVIEW.md) · [Home screens](daily-home.png) · [Charts and Diagnostics](daily-detail.png) · [Context and identity](daily-context.png) · [Empty and stale](daily-states.png)
+
+Run the existing rendering procedure with DailyRender for ten synthetic states. It writes /tmp/daily-0.png through /tmp/daily-7.png. Screens 0–2 show morning, afternoon and evening. Screens 3–5 show HRV detail, Diagnostics and large text. Screens 6–7 show empty and retained data. Screens 8–9 show context and the native adaptive icon. Previous renders below are archived.
+
 # Helix · Horizon
 
 ## Energy sources

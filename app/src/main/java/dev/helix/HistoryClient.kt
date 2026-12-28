@@ -33,7 +33,7 @@ private val types: Map<Metric, KClass<out Record>> = mapOf(
 internal fun activityEvidence(week: Week, origin: String, start: Instant): Evidence? =
     if (origin == ZEPP && week.contains(start)) Evidence(week.day(start), Writer.ZEPP) else null
 
-class HistoryClient(val energyOrigin: String = ZEPP) {
+open class HistoryClient(val energyOrigin: String = ZEPP) {
     init { require(energyOrigin.isNotBlank()) }
     internal fun writer(metric: Metric) = if (metric == Metric.ACTIVE_CALORIES) energyOrigin else ZEPP
     var sleepInputs: SleepInputs? = null
@@ -41,7 +41,7 @@ class HistoryClient(val energyOrigin: String = ZEPP) {
     private lateinit var client: HealthConnectClient
     internal val permissions = types.mapValues { HealthPermission.getReadPermission(it.value) }
 
-    fun prepare(context: Context): Set<String> {
+    open fun prepare(context: Context): Set<String> {
         audit.provider = when (HealthConnectClient.getSdkStatus(context)) {
             HealthConnectClient.SDK_AVAILABLE -> Provider.AVAILABLE
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> Provider.UPDATE_REQUIRED
@@ -57,11 +57,13 @@ class HistoryClient(val energyOrigin: String = ZEPP) {
         return permissions.filterKeys { audit.rows.getValue(it).support == Support.YES }.values.toSet()
     }
 
+    open suspend fun granted(): Set<String> = client.permissionController.getGrantedPermissions()
+
     val sources = mutableMapOf<Metric, SourceCounts>()
     val activity = mutableMapOf<Metric, ActivityWindow>()
     val completed = mutableMapOf<Metric, Series>()
 
-    suspend fun read(progress: (String) -> Unit) {
+    open suspend fun read(progress: (String) -> Unit) {
         val granted = client.permissionController.getGrantedPermissions()
         val week = Week(Instant.now(), ZoneId.systemDefault())
         val inputs = SleepInputs(week).also { sleepInputs = it }
