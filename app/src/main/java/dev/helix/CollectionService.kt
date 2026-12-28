@@ -10,11 +10,12 @@ import androidx.compose.runtime.*
 import java.util.concurrent.Executors
 
 // The Activity observes the service's session through this process-local reference.
-// Only sanitized pending reports outlive their service. Never restart BLE on launch.
+// A foreground launch may reconnect after setup consent. Services never restart themselves after process death.
 class HelixApp : Application() {
     val reports by lazy {
         ReportDelivery(ReportJournal(filesDir), Executors.newSingleThreadExecutor(), mainExecutor)
     }
+    var autoSuppressed = false
     var strapRemembered by mutableStateOf(false)
         internal set
     override fun onCreate() {

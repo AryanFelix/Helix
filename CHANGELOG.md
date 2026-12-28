@@ -1,10 +1,19 @@
 # Changelog
 
-User-facing changes are recorded here. Version labels describe implemented app milestones. They do not imply a permanently signed release or universal phone validation. Current application version is 2.4.
+User-facing changes are recorded here. Version labels describe implemented app milestones. They do not imply a permanently signed release or universal phone validation. Current application version is 2.5.
 
 ## Unreleased
 
-Future changes go here until the next implementation milestone is recorded.
+### Added for 2.5 (implementation under review)
+
+- MIT licence, first-run project/privacy introduction and a short native logo/wordmark launch sequence honoring disabled system animations.
+- Optional visible-launch live collection, saved-strap priority and bounded unique-name discovery, with manual selection and explicit Stop preserved.
+- Thirty-date history cache, 1W/1M trends grouped into Sleep, Heart & vitals and Movement.
+- Private Changes API checkpoints and serialized foreground minute checks; unchanged checks preserve prior reports and import age.
+- Personal prior-28-date median references after 14 observations, coverage-aware week comparisons and explicitly defined heart rate during recorded sleep.
+- Screenshots enabled with privacy guidance. Temporary 2.5 phone-test and unsigned inspection artifacts use the new reviewed feature branch.
+
+These changes have synthetic verification only until new phone evidence. Permanent signing remains deferred. No new cloud account, vendor authentication, history grant or proprietary score.
 
 ## 2.4 — 2026-12-28
 

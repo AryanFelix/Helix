@@ -1,57 +1,31 @@
-# Galaxy S25 Plus · Private phone test
+# Galaxy S25 Plus · Private phone validation
 
-For temporary 2.4 testing follow the [PHONE-TEST installation guide](../README.md#temporary-samsung-test--24). Skip the protected installation steps below. Runner signatures may change between builds. Android cannot install UNSIGNED-INSPECTION.
+**Install → Open Helix → allow the reads you want → view Home and Trends.**
 
-**Open Helix → Refresh if needed → View summaries and trends**
+For temporary 2.5 builds use the [PHONE-TEST installation guide](../README.md#install-a-test-apk). Extract the ZIP and verify `helix-2.5-debug.apk.sha256`, then open the APK. Temporarily allow installation from that file app and revoke **Install unknown apps** afterward. Optional trusted-computer alternative is `adb install -r helix-2.5-debug.apk`. Android cannot install UNSIGNED-INSPECTION. Certificates may differ between temporary builds. A signature conflict can require reinstalling, which removes Helix’s cache, reports, setup and saved strap. Keep Zepp paired.
 
-Try switching tabs and rotating with live collection running. Horizon uses a charcoal theme. Check larger text, a missing date in Trends and today’s step label after midnight. Inspect values privately.
+## Normal use
 
-**Install → Home → Start → select strap → switch apps or lock phone → return → Stop → Diagnostics → Share report (.txt)**
+First launch introduces the MIT project and GitHub, explains local privacy and offers connect-on-launch. Android then asks for Health Connect reads and Nearby devices/notification access. You may deny individual reads and still use available features. Missing Health Connect provider access does not grant or deny Bluetooth access. Notifications make Stop accessible outside Helix; their denial does not mean Bluetooth permission was denied.
 
-1. Confirm the actual OS under Settings → About phone → Software information. Android 17 is user-reported. If using ADB on a trusted computer, optionally confirm API level using `adb shell getprop ro.build.version.sdk`. Note firmware locally in Zepp. Do not share serials or screenshots.
-2. After [owner setup](signing.md), sign in to GitHub and open the [main runs](https://github.com/AryanFelix/Helix/actions/workflows/android.yml?query=branch%3Amain). Choose a successful **distribute** job and download `helix-<commit>-release` within seven days. Verification-only runs have no installable artifact.
+Sync Zepp normally. On later fresh entries Helix checks history and optionally starts live collection while the short brand sequence plays. Every visible minute checks provider changes. Full imports may take longer and are serialized, cancellable and bounded. Errors and unsupported change tracking back off. Hiding cancels history work; returning checks again. Upstream freshness still depends on Zepp.
 
-   - Extract the ZIP with My Files. Expect only `helix.apk` and `helix.apk.sha256`. Compare all 64 SHA-256 digits using a trusted offline tool or run `sha256sum -c helix.apk.sha256` on Linux. Compare the certificate with the owner pin using the signing guide. Stop on mismatch.
-   - Open the verified APK, temporarily permit installation from the chosen file app and revoke **Install unknown apps** for that app immediately afterward. Optional ADB alternative on a trusted computer with USB debugging temporarily enabled — `adb install -r helix.apk`.
-   - Only users migrating from the old runner key need to reinstall once. This erases local data. Save needed reports privately first. Keep Zepp paired. For later signature conflicts stop and check the certificate before touching local data.
+**Sync Zepp → Open Helix → View summaries and trends → Diagnostics → Share history report (.txt).** No typed checklist, readings or folder selection. Use manual Refresh history when you want a complete reconciliation/report, including a repeat consistency check. An unchanged automatic poll preserves the previous report and import time. The check time is separate.
 
-3. Enable **Heart Rate Push** (or **Heart Rate Broadcast**) in Zepp under Device → Helio Strap → Health Monitoring. Keep the existing pairing.
-4. Open Helix, tap **Start**, allow Nearby devices if prompted and select your strap.
-5. Allow notifications for convenient controls, or stop inside Helix if denied. Wait for Connected before locking the phone. Use another app or lock the screen for a few minutes. Return to Helix and tap **Stop**, or tap **Stop and save** in the notification. Wait for the saved message.
-6. Open Diagnostics and tap **Share report (.txt)** and choose the app/chat where you want to send it. There is no checklist to type, folder to select or separate export step. Reopening Helix retains access to the latest saved report.
+Trends groups Sleep, Heart & vitals and Movement with 1W/1M views. Inspect a date for its definition, measurement/session age, source and coverage. New personal references require at least 14 earlier recorded dates. Missing temperature remains unavailable. Another active energy writer enters the dashboard only after explicit selection in Movement; other types stay Zepp-filtered.
 
-The report excludes heart-rate and RR values, battery percentages, device names and identifiers, wall-clock times, raw packets and free-text logs. Its fixed fields include app/Android API versions, relative duration, scan/connection/subscription outcomes, received/malformed counts, RR/battery availability, gap episodes and retries. Up to ten reports remain in private, backup-excluded storage. Sharing grants temporary access to that file; copies sent to other apps follow those apps' retention rules.
+## Live collection
 
-A report describes observed software outcomes. It cannot independently prove which strap was selected, whether Zepp was open, whether the peripheral released its connection, or why a reading stopped. RR is unassessed until a valid measurement arrives. Absence refers only to received packets. Battery UNTESTED means no check ran. NOT_EXPOSED means discovery found no standard battery characteristic. NO_RESULT means a request started without a completed result. Other errors are separate. PRESENT means at least one valid read, even across retries.
+In Zepp enable **Heart Rate Push** or **Heart Rate Broadcast**, under Device → Helio Strap → Health Monitoring where offered. The exact label is firmware-dependent. Keep the existing pairing. Helix prioritizes its privately remembered subscribed address. With no saved address, it may connect after a 15-second scan if exactly one advertised Helio name matches. A name is not verified device identity. Multiple or differently named candidates require selection. **Start** remains available from Home, **Connect on app launch** is optional in Diagnostics, and **Forget saved strap** removes the local hint.
 
-If saving fails, free space and tap **Retry report storage** before closing Helix. The latest saved file is private and appears inside Helix, not in Downloads. Share only with a trusted recipient. Do not send raw Bluetooth or system logs. Keep reports out of the public repository.
+**Start or launch → connect → switch apps/lock phone → return → Stop → Diagnostics → Share Bluetooth report (.txt).** Stop saves automatically. Opening a share sheet or rotating does not stop an active service. Stop remains stopped across return to the same Activity; a later fresh entry may start again when the preference is enabled. System process termination can interrupt delivery. On reopening, a persisted checkpoint is recovered as incomplete before any newly authorized launch attempt. No service silently resumes itself.
 
-For phone validation, cancel the share sheet once, reopen Helix and share again. Confirm that the recipient can open a .txt attachment with the original end reason. Try a denied permission or timed-out scan separately. Confirm that the new report describes the failure. Then test a 30-minute background session, range loss/reconnection and Zepp coexistence. Overnight history, other firmware and battery impact remain later work.
+The latest saved file is inside Helix, not Downloads. A failed save shows Retry report storage. Reports exclude heart rate, RR values, battery percentages, names/identifiers, wall-clock times, packets, writer packages and logs. They include relative duration, technical outcomes, availability, counters and visibility transitions. Up to ten remain in private backup-excluded storage. Sharing grants temporary read-only access; recipients control their copies. Keep actual reports out of Git, CI and public issues. Screenshots are now permitted and can contain health data; keep them private too.
 
-## What to expect
+## Remaining evidence boundaries
 
-The technical report includes visibility transitions and counts of valid notifications processed while Helix was hidden. These do not distinguish locking from switching apps or prove continuous delivery. Try the second Stop option in a separate session. To check interruption recovery, optionally use Android Settings → Apps → Helix → Force stop during a separate test after at least 20 seconds. Reopen Helix and expect an incomplete report and no automatic scan. Uninstalling or clearing app data deletes local reports.
+One earlier API 37 trial demonstrated roughly 33 minutes of background measurements and sharing, with battery available and RR absent. Earlier history and source-coverage findings are in [status](status.md). None establishes this release’s onboarding, minute changes polling, 30-date coverage, automatic discovery, selected energy totals or new sleep HR mean on the phone.
 
-Samsung sleeping-app policies, radio loss and Android process termination can interrupt delivery. Start with default battery settings. No exemption is required. With notification permission denied, Android may show the service only in the active apps manager. Its system Stop control can kill the process without a final save. Use Helix Stop for a complete report.
+Physical validation can use the normal flows above and share only automatic sanitized reports privately. Range loss, Zepp coexistence, longer screen-off use, Samsung sleeping-app policies, other firmware and battery impact remain separate device-specific work. Default battery settings are sufficient for initial use; no exemption is required. The Android active-app Stop control may kill the process without final callbacks; use Helix Stop for a complete report. Visibility counters cannot distinguish screen lock from switching apps.
 
-## Activity evidence and update continuity
-
-Optional active energy source — after Refresh history, open Trends and choose one writer, then refresh on Home. Switching clears only cached energy. Other metrics stay on Zepp. Do not share writer names or screenshots.
-
-Explore **Trends → Workouts → Show details** and the separate active energy and distance dates when available. Confirm local dates around midnight, gaps and partial labels. Private results can establish export coverage for that window only. No readings or screenshots are needed.
-
-**Sync Zepp → Refresh history → choose read permissions → Diagnostics → Share history report (.txt)**. No manual transcription. Keep Helix visible during refresh. The current session shows coverage in Diagnostics. After reopening, the last saved report remains shareable. Check exercise, active calories and distance independently. A denied or capped read cannot establish absence. A complete empty temperature read leaves hardware and export coverage unresolved.
-
-For a protected update, install a higher version with the same verified certificate over the first protected build. Open Helix before refreshing and verify the local dashboard and prior reports remain accessible. Record only success or failure privately. Never post readings, reports or screenshots. A runner-to-owner reinstall cannot demonstrate preservation.
-
-## Dashboard regression
-
-Sync Zepp normally. **Refresh history → approve reads if asked → view dashboard → Diagnostics → Share history report (.txt)**. Leave Helix visible. Check the dates, step source, latest sleep and the age of measurements privately. Refresh twice with unchanged upstream data and check for inflation. Cancel another refresh and verify previous values are labelled. Reopen Helix and confirm the cache survives. Test during live BLE collection and confirm it stays connected. Share only the technical import report privately if needed.
-
-In Diagnostics use **Clear local dashboard data** and confirm Health Connect entries remain available, then refresh. Leave Zepp paired.
-
-Refresh twice with Helix still open to exercise the comparison. No manual transcription is needed. Check that the selected session, stage coverage, window and observation count make sense privately. A changed upstream record or clipped window can make repeat comparison unavailable. Share the technical file only.
-
-## Everyday flow
-
-Open Helix after granting history access once. A stale cache updates automatically while the app remains visible. Manual refresh still works. After a successful strap subscription, Stop and reopen Helix. Start should find the remembered strap. If its address changed or it is unavailable, selection remains possible. Forget saved strap in Diagnostics clears the private hint. Temporary APK reinstalls erase app memory. These changes await physical phone validation. No manual transcription is required.
+Actual phone upgrades preserving cache and reports remain unverified. After later [owner signing setup](signing.md), main release artifacts contain only `helix.apk` and its checksum and must match the public certificate pin. Transition from a runner certificate requires one migration reinstall. Later protected updates should use a higher version with that same certificate and preserve local data. Do not uninstall to force an unexplained protected-signature conflict.

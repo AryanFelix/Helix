@@ -12,9 +12,9 @@ data class MetricContext(val mean: Double?, val days: Int, val range: RelativeRa
 // Context for daily dashboard summaries, never a clinical score or all-sample mean.
 fun Series.context(tile: Tile, selected: Int): MetricContext {
     val eligible = days.mapIndexedNotNull { i, p ->
-        p?.takeUnless { it.missing || tile in dailyTiles && i == 6 }?.let { i to it.value }
+        p?.takeUnless { it.missing || tile in dailyTiles && i == days.lastIndex }?.let { i to it.value }
     }
-    val reference = eligible.filter { it.first != selected }.map { it.second }.sorted()
+    val reference = eligible.filter { it.first != selected && it.first < selected }.map { it.second }.sorted()
     val value = days.getOrNull(selected)?.takeUnless { it.missing }?.value
     fun quantile(p: Double): Double {
         val index = (reference.size - 1) * p
@@ -23,7 +23,7 @@ fun Series.context(tile: Tile, selected: Int): MetricContext {
         return reference[lower] + (reference[upper] - reference[lower]) * (index - lower)
     }
     val range = when {
-        tile in dailyTiles && selected == 6 -> RelativeRange.PARTIAL_DAY
+        tile in dailyTiles && selected == days.lastIndex -> RelativeRange.PARTIAL_DAY
         value == null || reference.size < 4 -> RelativeRange.NOT_ENOUGH_DATA
         value < quantile(.25) -> RelativeRange.BELOW
         value > quantile(.75) -> RelativeRange.ABOVE
@@ -35,6 +35,7 @@ fun Series.context(tile: Tile, selected: Int): MetricContext {
 
 fun metricGuidance(tile: Tile) = when (tile) {
     Tile.HRV, Tile.SESSION_HRV_V2 -> "HRV varies between people and from day to day. Look for a pattern across several nights. Consistent sleep and time to recover from hard activity can help. A higher single reading is not automatically better."
+    Tile.SLEEP_HR_MEAN_V1 -> "This mean uses observed heart-rate samples during confirmed sleeping stages. Gaps are excluded, and unequal sampling is not time-weighted. It is not the writer’s resting heart rate. Consistent wear and sleep routines make comparisons more useful."
     Tile.RESTING_HEART_RATE -> "Compare similar conditions over time. Sleep, stress, recent exercise and illness can change resting heart rate. Build regular activity gradually and give yourself recovery time."
     Tile.ASLEEP_V2, Tile.MAIN_SPAN_V2, Tile.LEGACY_SLEEP -> "Most adults need 7–9 hours of sleep. A regular sleep schedule and a dark, quiet room can help. Recorded sleep depends on stage coverage. Session span also includes awake time."
     Tile.STEPS -> "This is recorded movement, not a fitness score. Start from your usual activity and increase gradually. Short walks and breaks from sitting are practical ways to move more."
@@ -48,7 +49,7 @@ fun metricGuidance(tile: Tile) = when (tile) {
 }
 
 @Composable
-fun MetricMeaning(series: Series, tile: Tile, selected: Int) {
+fun MetricMeaning(series: Series, tile: Tile, selected: Int, reference: Series = series) {
     val context = series.context(tile, selected)
     HorizontalDivider()
     Text("RECENT CONTEXT", style = MaterialTheme.typography.titleMedium)
@@ -64,7 +65,10 @@ fun MetricMeaning(series: Series, tile: Tile, selected: Int) {
         RelativeRange.PARTIAL_DAY -> "Day in progress · range comparison waits for a completed date"
         RelativeRange.NOT_ENOUGH_DATA -> "More comparable days needed for a range"
     }, color = tile.tone(), style = MaterialTheme.typography.titleSmall)
-    Text("Your middle range covers the central 50% of at least four other available daily summaries in this snapshot. It describes your recent records, not a medical target.",
+    Text("Your middle range covers the central 50% of at least four earlier available daily summaries in this snapshot. It describes your recent records, not a medical target.",
         color = muted, style = MaterialTheme.typography.bodySmall)
+    val referenceIndex = java.time.temporal.ChronoUnit.DAYS.between(reference.first, series.first.plusDays(selected.toLong())).toInt()
+    if (reference.zone == series.zone && reference.imported == series.imported && referenceIndex in reference.days.indices)
+        LongerContext(reference, tile, referenceIndex)
     Text(metricGuidance(tile), style = MaterialTheme.typography.bodyMedium)
 }

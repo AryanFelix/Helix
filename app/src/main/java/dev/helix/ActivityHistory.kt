@@ -69,7 +69,7 @@ class ActivityWindow(private val week: Week, private val metric: Metric, energyO
                 .map { Workout(Instant.ofEpochMilli(it.start.toEpochMilli()), Instant.ofEpochMilli(it.end.toEpochMilli()), requireNotNull(it.type)) }
                 .sortedWith(compareByDescending<Workout> { it.start }.thenBy { it.end }.thenBy { it.type })
             val counts = sessions.groupingBy { week.day(it.start) }.eachCount()
-            val days = List(7) { i -> counts[i]?.let { Point(minOf(week.midnight(i+1), week.end), it.toDouble()) } }
+            val days = List(week.size) { i -> counts[i]?.let { Point(minOf(week.midnight(i+1), week.end), it.toDouble()) } }
             return Series(days, week.first, week.zone.id, week.end, sessions)
         }
         val field: AggregateMetric<*> = when (metric) {
@@ -78,7 +78,7 @@ class ActivityWindow(private val week: Week, private val metric: Metric, energyO
             else -> error("Unexpected activity metric")
         }
         val origins = setOf(DataOrigin(writer))
-        val days = (0..6).map { slot ->
+        val days = (0 until week.size).map { slot ->
             currentCoroutineContext().ensureActive()
             val start = week.midnight(slot)
             val end = minOf(week.midnight(slot + 1), week.end)

@@ -113,6 +113,8 @@ class HistoryAudit {
             } catch (_: UnsupportedOperationException) {
                 group.forEach { it.support = Support.NO }
                 Outcome.UNSUPPORTED
+            } catch (_: ObservationLimit) {
+                Outcome.LIMIT
             } catch (_: UnverifiedTotal) {
                 Outcome.UNVERIFIED_TOTAL
             } catch (_: QuotaExceeded) {
@@ -126,7 +128,7 @@ class HistoryAudit {
     }
 
     fun render() = buildString {
-        appendLine("Helix history import · selected writer per type · seven days · provider=$provider")
+        appendLine("Helix history import · selected writer per type · up to 30 local dates · provider=$provider")
         appendLine("Counts are observations only. Incomplete queries cannot establish absence.")
         appendLine("Activity counts are filtered records by start date. No amounts or session details in this report.")
         appendLine("Writer or phone metadata does not identify the wearable. STAGES counts stage entries.")
@@ -139,3 +141,5 @@ class HistoryAudit {
     }
 }
 class QuotaExceeded : Exception()
+
+class ObservationLimit : Exception()

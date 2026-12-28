@@ -4,7 +4,7 @@ Permanent signing is intentionally deferred for activity history development. Re
 
 ## Temporary validation
 
-Only a verified push to AryanFelix/Helix feature/activity-history runs the validation job. Its separate runner uses Android’s standard debug configuration for PHONE-TEST and leaves UNSIGNED-INSPECTION unsigned. Android cannot install the latter. Each 14-day ZIP contains exactly one APK, its SHA-256 file, BUILD.txt and NOTICE.txt. Check the commit, dev.helix version 2.4 (11) and debug certificate in BUILD.txt. Run `sha256sum -c *.apk.sha256` in the extracted directory. Stop on mismatch. A checksum alone cannot authenticate a publisher. Runner certificates may change on each build, requiring a destructive reinstall. These artifacts offer no permanent update guarantee. No release environment or owner secrets are used.
+Only a verified push to AryanFelix/Helix feature/everyday-history runs the validation job. Its separate runner uses Android’s standard debug configuration for PHONE-TEST and leaves UNSIGNED-INSPECTION unsigned. Android cannot install the latter. Each 14-day ZIP contains exactly one APK, its SHA-256 file, BUILD.txt and NOTICE.txt. Check the commit, dev.helix version 2.5 (12) and debug certificate in BUILD.txt. Run `sha256sum -c *.apk.sha256` in the extracted directory. Stop on mismatch. A checksum alone cannot authenticate a publisher. Runner certificates may change on each build, requiring a destructive reinstall. These artifacts offer no permanent update guarantee. No release environment or owner secrets are used.
 
 ## One-time owner setup
 

@@ -17,7 +17,10 @@ private val batteryLevel = uuid("2a19")
 private val cccd = uuid("2902")
 
 data class Sample(val reading: Measurement, val elapsed: Long, val wall: Long)
-data class Candidate(val device: BluetoothDevice, val label: String)
+data class Candidate(val device: BluetoothDevice, val label: String, val suggested: Boolean = false)
+fun isHelioName(name: String?): Boolean = name?.trim()?.lowercase(java.util.Locale.ROOT)
+    ?.replace(Regex("\\s+"), " ") in setOf("amazfit helio strap", "amazefit helio strap")
+fun uniqueHelio(choices: List<Candidate>) = choices.filter { it.suggested }.singleOrNull()
 
 // Start is permission gated. Revocation during a session is handled by guarded/cleanup.
 // Confine state and BLE operations to the main thread, rejecting obsolete callbacks.
@@ -92,9 +95,10 @@ class Session(
                     if (scan !== this) return
                     diagnostic?.deviceFound()
                     val name = result.scanRecord?.deviceName?.take(40) ?: "Unnamed"
-                    val entry = Candidate(result.device, name + " · " + result.rssi + " dBm")
+                    val entry = Candidate(result.device, name + " · " + result.rssi + " dBm", isHelioName(name))
                     val index = choices.indexOfFirst { it.device == entry.device }
                     if (index < 0) choices.add(entry) else choices[index] = entry
+                    choices.sortByDescending { it.suggested }
                     if (preferredAddress != null && result.device.address == preferredAddress) select(entry)
                 }
 
@@ -111,8 +115,10 @@ class Session(
             main.postDelayed({
                 endScan()
                 diagnostic?.event(DiagnosticEvent.SCAN_FINISHED, elapsedRealtime())
+                val candidate = if (preferredAddress == null) uniqueHelio(choices) else null
+                if (candidate != null) { select(candidate); return@postDelayed }
                 if (choices.isEmpty()) stop(if (preferredAddress != null) "Saved strap not found. Check Heart Rate Push and try again." else "Scan timed out. Check Heart Rate Push.", EndReason.SCAN_TIMEOUT)
-                else status = if (preferredAddress != null) "Saved strap not found. Choose your strap below or try again." else "Scan ended. Select your strap or stop."
+                else status = if (preferredAddress != null) "Saved strap not found. Choose your strap below or try again." else if (choices.count { it.suggested } > 1) "Multiple Helio straps found. Choose yours." else "Scan ended. Select your strap or stop."
             }, 15_000)
         }
     }
@@ -147,6 +153,8 @@ class Session(
     }
 
     fun stop(message: String = "Stopped", reason: EndReason = EndReason.USER_STOPPED) {
+        if (reason == EndReason.USER_STOPPED || reason == EndReason.NOTIFICATION_STOPPED)
+            (context.applicationContext as? HelixApp)?.autoSuppressed = true
         val snapshot = attempt.finish(elapsedRealtime(), reason, Build.VERSION.SDK_INT) ?: return
         endScan()
         release()

@@ -1,10 +1,11 @@
 # Helix
 
-> Independent local-first Android companion for the Amazfit Helio Strap. Kotlin and Jetpack Compose interface for live Bluetooth heart rate, seven-day Health Connect history, sleep, HRV and movement trends.
+> Independent local-first Android companion for the Amazfit Helio Strap. Kotlin and Jetpack Compose interface for live Bluetooth heart rate, up-to-30-date Health Connect history, sleep, HRV and movement trends.
 
 Repository: https://github.com/AryanFelix/Helix
 Application ID: dev.helix
-Application version: 2.4
+Application version: 2.5
+Code licence: MIT (font notices remain SIL OFL)
 Minimum Android: 13 / API 33
 
 Zepp remains paired and supplies the current upstream historical path. Live collection uses the standard Bluetooth LE Heart Rate service. Historical HRV uses provider RMSSD observations, not BPM-derived intervals. The default history writer is Zepp. Active energy alone permits explicit selection of another writer. Writer identity does not establish wearable identity.
@@ -17,6 +18,8 @@ Zepp remains paired and supplies the current upstream historical path. Live coll
 - [Capability matrix and source research](https://github.com/AryanFelix/Helix/blob/main/docs/research.md)
 - [History, privacy and data definitions](https://github.com/AryanFelix/Helix/blob/main/docs/history.md)
 - [Sleep and HRV calculations](https://github.com/AryanFelix/Helix/blob/main/docs/sleep.md)
+- [Thirty-day synchronization and personal context](https://github.com/AryanFelix/Helix/blob/main/docs/month-history.md)
+- [Direct Zepp and strap access research](https://github.com/AryanFelix/Helix/blob/main/docs/direct-access.md)
 - [Activity calculations and writer selection](https://github.com/AryanFelix/Helix/blob/main/docs/activity.md)
 - [Architecture](https://github.com/AryanFelix/Helix/blob/main/docs/architecture.md)
 - [Signing and temporary test builds](https://github.com/AryanFelix/Helix/blob/main/docs/signing.md)
@@ -27,10 +30,10 @@ Zepp remains paired and supplies the current upstream historical path. Live coll
 
 Earlier phone reports demonstrated live heart rate, background receipts and several Zepp historical types. A distance query completed with aggregate checks matching. Exercise and temperature completed empty. Other writers supplied active-calorie records. Counts do not establish health values, displayed accuracy or the originating wearable.
 
-Automatic refresh, remembered-device matching, selected calorie totals and the latest UI have synthetic verification and await new phone evidence. Committed screenshots use synthetic records. Personal ranges are descriptive. No recovery, readiness, strain or BioCharge score is implemented.
+Minute foreground change checks, onboarding, automatic reconnect, selected calorie totals, month context and the latest UI have synthetic verification and await new phone evidence. Committed screenshots use synthetic records. Personal ranges are descriptive. No recovery, readiness, strain or BioCharge score is implemented.
 
 ## Delivery and privacy
 
 Permanent signing is deferred. Temporary debug APK certificates may change. Merging implementation code is distinct from publishing a protected release. Details and current download paths are in the signing guide.
 
-The app has no Internet permission, analytics, accounts or backend. Private local storage is excluded from backups. Shared reports contain technical outcomes and anonymous counts, excluding health values, identifiers, exact timestamps and source package names. A project-wide code licence is not yet declared. Font licences are included with the source.
+The app has no Internet permission, analytics, accounts or backend. Private local storage is excluded from backups. Shared reports contain technical outcomes and anonymous counts, excluding health values, identifiers, exact timestamps and source package names. Project code is MIT licensed. Font licences are included with the source.

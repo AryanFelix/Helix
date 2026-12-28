@@ -51,16 +51,31 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
 
     private val automatic = AutomaticHistory()
     private var visible = false
+    private var ticker: Job? = null
+    private var manual = false
+    var checkedAt by mutableStateOf<java.time.Instant?>(null)
+        private set
     private var restored = false
+    private var checkOnReturn = false
 
     fun foreground(shown: Boolean) {
+        val entering = shown && !visible
         visible = shown
-        if (!shown) cancel() else refreshIfNeeded()
+        ticker?.cancel()
+        if (!shown) cancel() else {
+            if (entering) {
+                automatic.returned()
+                checkOnReturn = busy
+            }
+            refreshIfNeeded()
+            ticker = viewModelScope.launch {
+                while (visible) { delay(60_000); refreshIfNeeded() }
+            }
+        }
     }
 
     private fun refreshIfNeeded() {
-        if (!visible || !restored || busy || !automatic.due(dashboard, java.time.Instant.now(),
-                java.time.ZoneId.systemDefault(), android.os.SystemClock.elapsedRealtime())) return
+        if (!visible || !restored || busy || !automatic.due(android.os.SystemClock.elapsedRealtime())) return
         start(automatic = true) {}
     }
 
@@ -124,17 +139,20 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
     fun start(automatic: Boolean = false, request: (Set<String>) -> Unit) {
         if (busy) return
         busy = true
+        manual = !automatic
         this.automatic.attempted(android.os.SystemClock.elapsedRealtime())
         message = "Checking Health Connect…"
         val source = createClient(energy.origin)
         client = source
-        task = viewModelScope.launch {
+        // Install the job before it can hand off to a read. A fast prepare must not
+        // overwrite the active read job and make foreground cancellation ineffective.
+        task = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val needed = withContext(Dispatchers.IO) { source.prepare(getApplication()) }
                 if (needed.isEmpty()) finish(source)
                 else if (automatic) {
                     val granted = withContext(Dispatchers.IO) { source.granted() }
-                    if (needed.none { it in granted }) {
+                    if (needed.none { it in granted } && dashboard.values.none { it.second == "COMPLETE" }) {
                         client = null
                         this@HistoryCheck.automatic.permissionRecheckAllowed()
                         busy = false
@@ -150,17 +168,25 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 finish(source, Outcome.API_ERROR)
             }
         }
+        task?.start()
     }
 
     fun approved() {
         if (reading) return
         val source = client ?: return
         reading = true
-        message = "Reading seven days…"
-        task = viewModelScope.launch {
+        message = "Checking for history changes…"
+        task = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            var unchanged = false
             val failure = try {
                 withTimeout(120_000) {
                     withContext(Dispatchers.IO) {
+                        val previous = database().use { it.syncState() }
+                        if (source.synchronize(previous, manual) == SyncDecision.UNCHANGED) {
+                            source.nextSync?.let { next -> database().use { it.advanceSync(next) } }
+                            unchanged = true
+                            return@withContext
+                        }
                         source.read { label -> viewModelScope.launch { if (client === source) message = label } }
                     }
                 }
@@ -169,8 +195,16 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
             catch (_: CancellationException) { Outcome.CANCELLED }
             catch (_: SecurityException) { Outcome.ACCESS_ERROR }
             catch (_: Exception) { Outcome.API_ERROR }
-            finish(source, failure)
+            if (unchanged && failure == null) {
+                checkOnReturn = false
+                checkedAt = java.time.Instant.now()
+                message = "History is up to date."
+                client = null
+                reading = false
+                busy = false
+            } else if (client === source) finish(source, failure)
         }
+        task?.start()
     }
 
     fun cancel() { task?.cancel() }
@@ -190,11 +224,15 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     database().use { db ->
                         val projection = project(source, states)
-                        db.replace(projection.values, projection.status, source.energyOrigin)
+                        val complete = audit.rows.values.all { it.outcome == Outcome.COMPLETE || it.outcome == Outcome.UNSUPPORTED || it.access == Access.DENIED }
+                        db.replace(projection.values, projection.status, source.energyOrigin,
+                            if (failure == null && complete) source.nextSync else null)
                         db.load().also { diagnostics = checks.verify(source.sleepInputs, projection, it) }
                     }
                 }.getOrNull()
             }
+            checkedAt = java.time.Instant.now()
+            if (!source.changeTrackingAvailable || (failure != null && failure != Outcome.CANCELLED) || audit.provider != Provider.AVAILABLE || audit.rows.values.any { it.outcome in setOf(Outcome.RATE_LIMIT, Outcome.LIMIT, Outcome.REPEATED_TOKEN, Outcome.API_ERROR, Outcome.ACCESS_ERROR, Outcome.UNVERIFIED_TOTAL) }) automatic.rateLimited(android.os.SystemClock.elapsedRealtime())
             if (updated != null) dashboard = updated
             else audit.rows.forEach { (_, row) ->
                 if (row.outcome == Outcome.COMPLETE) row.outcome = Outcome.STORAGE_ERROR
@@ -224,6 +262,10 @@ class HistoryCheck(app: Application) : AndroidViewModel(app) {
                 else -> "Partial refresh · $completed of ${audit.rows.size} checks complete. See report."
             }
             busy = false
+            if (checkOnReturn) {
+                checkOnReturn = false
+                refreshIfNeeded()
+            }
         }
     }
 }

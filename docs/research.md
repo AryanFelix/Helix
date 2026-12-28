@@ -52,3 +52,7 @@
 |Raw acceleration/gyro|No established stream or rate. H minute movement index is derived|None found|Require documented axis samples and clock|
 
 **Assumption** for planning: unavailable fields stay empty. If new supported interfaces emerge, revisit the matrix and privacy scope before collecting. Never reconstruct beat intervals from BPM or equate historical HRV with live beat data.
+
+## December 28 update
+
+The current [direct-access research](direct-access.md) pins newer primary documentation and records licence/access limits. Helix 2.5 adds no additional direct sensor protocol. Its 30-date history, foreground change checks and derived asleep HR mean use existing read grants and remain awaiting new phone evidence. The historical matrix above is scoped to its inspected revisions, not universal current support.

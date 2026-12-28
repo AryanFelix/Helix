@@ -47,9 +47,11 @@ fun Panel(highlight: Boolean = false, content: @Composable ColumnScope.() -> Uni
 
 @Composable
 fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, start: () -> Unit, share: () -> Unit,
-                history: HistoryCheck, checkHistory: () -> Unit, shareHistory: () -> Unit) {
+                history: HistoryCheck, checkHistory: () -> Unit, shareHistory: () -> Unit,
+                autoLive: Boolean? = null, setAutoLive: (Boolean) -> Unit = {}) {
     val pages = listOf("Home", "Trends", "Diagnostics")
     var page by rememberSaveable { mutableIntStateOf(0) }
+    var historyDays by rememberSaveable { mutableIntStateOf(7) }
     var detail by rememberSaveable { mutableStateOf<Tile?>(null) }
     BackHandler(page != 0 || detail != null) {
         if (detail != null) detail = null else page = 0
@@ -91,12 +93,13 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, 
                         IconButton({ detail = null }, Modifier.semantics { contentDescription = "Back" }) { GlyphIcon(Glyph.BACK) }
                         Text(titles.getValue(selected).uppercase(), style = MaterialTheme.typography.headlineSmall)
                     }
-                    MetricDetail(history.dashboard, now, selected, history.energy.label)
+                    HistoryRange(historyDays) { historyDays = it }
+                    MetricDetail(history.dashboard.recent(historyDays), now, selected, history.energy.label, history.dashboard)
                 } else if (home) {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         Refresh(history, now, checkHistory)
                     }
-                    HorizonHome(history.dashboard, now, history.energy.label) { detail = it }
+                    HorizonHome(history.dashboard.recent(7), now, history.energy.label) { detail = it }
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         Live(app, start, notificationsEnabled)
                         if (history.dashboard.isNotEmpty()) TextButton(checkHistory, enabled = !history.busy) { Text("Refresh history") }
@@ -105,11 +108,12 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, 
                 } else {
                     Text(pages[page].uppercase(), style = MaterialTheme.typography.headlineLarge, fontFamily = numerals)
                     if (page == 1) {
-                        EnergyPicker(history.choices, history.energy, history.discoveryComplete, history.busy,
-                            history.dashboard, history::selectEnergy)
-                        Trends(history.dashboard, now, history.energy.label) { detail = it }
+                        HistoryRange(historyDays) { historyDays = it }
+                        Trends(history.dashboard.recent(historyDays), now, history.energy.label,
+                            energySettings = { EnergyPicker(history.choices, history.energy, history.discoveryComplete,
+                                history.busy, history.dashboard, history::selectEnergy) }) { detail = it }
                     }
-                    else Diagnostics(app, history, notificationsEnabled, share, shareHistory)
+                    else Diagnostics(app, history, notificationsEnabled, share, shareHistory, autoLive, setAutoLive)
                 }
             }
         }
@@ -123,6 +127,7 @@ private fun Refresh(history: HistoryCheck, now: Instant, refresh: () -> Unit) {
     val incomplete = data.values.map { it.second }.filterNot { it in setOf("COMPLETE", "UNSUPPORTED") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Masthead(last, now, history.busy, refresh)
+        history.checkedAt?.let { Text("Checked ${age(it, now)}", color = muted, style = MaterialTheme.typography.labelSmall) }
         if (last == null && !history.busy) {
             Text("Allow history access once. Helix updates when you open it.")
             Button(refresh, Modifier.heightIn(min = 48.dp)) { Text("CONNECT HISTORY") }
@@ -203,7 +208,7 @@ private fun Live(app: HelixApp, start: () -> Unit, notifications: Boolean) {
 
 @Composable
 fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
-                share: () -> Unit, shareHistory: () -> Unit) {
+                share: () -> Unit, shareHistory: () -> Unit, autoLive: Boolean? = null, setAutoLive: (Boolean) -> Unit = {}) {
     val reports = app.reports
     val context = androidx.compose.ui.platform.LocalContext.current
     var confirm by remember { mutableStateOf(false) }
@@ -264,6 +269,10 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
             }
             else -> Text("Stop live collection to save its report automatically.", color = muted)
         }
+        if (autoLive != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(autoLive, setAutoLive)
+            Text("Connect on app launch", Modifier.padding(start = 12.dp))
+        }
         if (!notifications) Text("Notifications are off. Stop collection from Home.", color = MaterialTheme.colorScheme.error)
         TextButton({ help = !help }) { Text(if (help) "Close connection help" else "Connection help") }
         if (help) Text("Allow Nearby devices. In Zepp open Device → Helio Strap → Health Monitoring → Heart Rate Push. Start from Home to find the saved strap.")
@@ -289,6 +298,7 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
             }
         }
         HorizontalDivider()
+        Text("Screenshots are allowed. Review them for health data before sharing.", color = muted, style = MaterialTheme.typography.bodySmall)
         Text("Private local storage", style = MaterialTheme.typography.titleSmall)
         Text("Clear imported summaries and your energy choice. Zepp, Health Connect and saved reports stay intact.", color = muted, style = MaterialTheme.typography.bodySmall)
         OutlinedButton({ confirm = true }, enabled = !history.busy) { Text("Clear local dashboard data") }
@@ -300,4 +310,13 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
         confirmButton = { TextButton({ confirm = false; history.clear() }) { Text("Clear") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } }
     )
+}
+
+@Composable
+private fun HistoryRange(selected: Int, select: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(7 to "1W", 30 to "1M").forEach { (count, title) ->
+            FilterChip(selected == count, { select(count) }, label = { Text(title) })
+        }
+    }
 }

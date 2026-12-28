@@ -1,3 +1,15 @@
+# Everyday launch and month context · 2.5
+
+![Native synthetic logo sequence and first-run project and privacy introduction](everyday-launch.png)
+
+![Native synthetic grouped month trends, asleep heart rate, baseline context and session HRV](everyday-month.png)
+
+[150% text permission explanation](everyday-large.png). These are actual production Compose renders at API 35 with invented values and tokens, not phone captures. The month chart preserves missing-day gaps and dates. Its accessible date strip follows the selected date. Launch keyframes are static and cannot establish motion quality. The larger text state scrolls and retains the action.
+
+To reproduce, use the harness procedure below with EverydayRender in place of ConceptRender. It writes /tmp/everyday-0.png through /tmp/everyday-8.png. Scenes 0–3 are logo/wordmark, introduction and privacy; 4–6 are grouped Trends, sleep HR mean and descriptive context; 7 is 150% text and 8 is session HRV. Keep the harness out of the regression source set afterward. All preview files are synthetic. Font and metric definitions stay those of production.
+
+The earlier screens and design sources follow as historical context.
+
 # Everyday Horizon
 
 [UI study and reference limits](WHOOP-REVIEW.md) · [Home screens](daily-home.png) · [Charts and Diagnostics](daily-detail.png) · [Context and identity](daily-context.png) · [Empty and stale](daily-states.png)

@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter
 enum class Tile {
     HEART_RATE, RESTING_HEART_RATE, HRV, STEPS, SPO2, RESPIRATION, SKIN,
     EXERCISE, ACTIVE_CALORIES, DISTANCE,
-    LEGACY_SLEEP, MAIN_SPAN_V2, ASLEEP_V2, SESSION_HRV_V2
+    SLEEP_HR_MEAN_V1, LEGACY_SLEEP, MAIN_SPAN_V2, ASLEEP_V2, SESSION_HRV_V2
 }
 
 enum class Verdict { MATCH, MISMATCH, NOT_ASSESSED }
@@ -26,7 +26,7 @@ fun clip(week: Week, start: Instant, end: Instant, stages: List<Stage>): Night? 
     return if (a >= b) null else Night(a, b, stages, a != start || b != end)
 }
 
-data class Breakdown(val totals: Map<String, Long>, val asleep: Long?, val overlap: Boolean) {
+data class Breakdown(val totals: Map<String, Long>, val asleep: Long?, val overlap: Boolean, val intervals: List<Pair<Instant, Instant>> = emptyList()) {
     val detail get() = totals.entries.joinToString(" · ") { (name, ms) -> "$name ${ms / 60000}m" } +
         (if (overlap) " · overlap resolved" else "") +
         (if ("Gap" in totals || "Unknown" in totals) " · incomplete staging" else "")
@@ -51,6 +51,7 @@ fun breakdown(n: Night): Breakdown {
     val counts = IntArray(8)
     val totals = sortedMapOf<String, Long>()
     var previous = n.start
+    val intervals = mutableListOf<Pair<Instant, Instant>>()
     var asleep = 0L
     var known = false
     var overlap = false
@@ -61,7 +62,7 @@ fun breakdown(n: Night): Breakdown {
             val sleep = listOf(2, 4, 5, 6).filter { counts[it] > 0 }
             if (counts.sum() > 1) overlap = true
             if (awake != null || sleep.isNotEmpty()) known = true
-            if (awake == null && sleep.isNotEmpty()) asleep += ms
+            if (awake == null && sleep.isNotEmpty()) { asleep += ms; intervals.add(previous to time) }
             val label = when {
                 awake != null -> labels[awake]
                 sleep.size > 1 -> "Mixed sleep"
@@ -74,7 +75,7 @@ fun breakdown(n: Night): Breakdown {
         changes.forEach { (code, delta) -> counts[code] += delta }
         previous = time
     }
-    return Breakdown(totals, asleep.takeIf { known }, overlap)
+    return Breakdown(totals, asleep.takeIf { known }, overlap, intervals)
 }
 
 fun Night.median(points: List<Point>): Pair<Double?, Int> {
@@ -86,12 +87,13 @@ fun Night.median(points: List<Point>): Pair<Double?, Int> {
 
 class SleepInputs(val week: Week) {
     private val nights = sortedMapOf<String, Pair<Instant, Night?>>()
+    private val heart = sortedMapOf<String, Pair<Instant, List<Point>>>()
     private val observations = sortedMapOf<String, Pair<Instant, Point>>()
     private var seen = 0
     var duplicates = 0
         private set
     val dedup get() = if (duplicates == 0) Verdict.NOT_ASSESSED
-        else verdict(seen - duplicates == nights.size + observations.size)
+        else verdict(seen - duplicates == nights.size + observations.size + heart.size)
     var consistent = Verdict.NOT_ASSESSED
 
     private fun <T> put(map: MutableMap<String, Pair<Instant, T>>, id: String, modified: Instant, data: T) {
@@ -105,17 +107,21 @@ class SleepInputs(val week: Week) {
     fun sleep(id: String, modified: Instant, night: Night?) = put(nights, id, modified, night)
     fun hrv(id: String, modified: Instant, point: Point) = put(observations, id, modified, point)
 
+    fun heart(id: String, modified: Instant, points: List<Point>) = put(heart, id, modified, points)
+
     fun inputs() = nights.values.mapNotNull { it.second } to observations.values.map { it.second }
 
-    fun derive(sleepComplete: Boolean, hrvComplete: Boolean): Map<Tile, Series> {
+    fun derive(sleepComplete: Boolean, hrvComplete: Boolean, heartComplete: Boolean = false): Map<Tile, Series> {
         if (!sleepComplete) return emptyMap()
         val (sessions, points) = inputs()
         val grouped = sessions.groupBy { week.day(minOf(it.end, week.end.minusNanos(1))) }
         val result = mutableMapOf<Tile, MutableList<Point?>>()
-        fun add(tile: Tile) = MutableList<Point?>(7) { null }.also { result[tile] = it }
+        fun add(tile: Tile) = MutableList<Point?>(week.size) { null }.also { result[tile] = it }
         val spans = add(Tile.MAIN_SPAN_V2)
         val sleep = add(Tile.ASLEEP_V2)
         val medians = if (hrvComplete) add(Tile.SESSION_HRV_V2) else null
+        val sleepHeart = if (heartComplete) add(Tile.SLEEP_HR_MEAN_V1) else null
+        val heartPoints = java.util.TreeMap(heart.values.flatMap { it.second }.groupBy { it.at })
         var valid = true
         for ((day, choices) in grouped) {
             val n = choices.maxWith(compareBy<Night> { it.span }.thenBy { it.end })
@@ -125,6 +131,18 @@ class SleepInputs(val week: Week) {
             valid = valid && b.totals.values.sum() == n.span && (b.asleep ?: 0L) in 0..n.span
             spans[day] = Point(at, n.span / 60000.0, "$window · longest of ${choices.size} · ${choices.size - 1} possible naps")
             sleep[day] = Point(at, (b.asleep ?: 0L) / 60000.0, "$window\n${b.detail}", b.asleep == null)
+            if (sleepHeart != null) {
+                var interval = 0
+                val within = heartPoints.subMap(n.start, n.end).filterKeys { at ->
+                    while (interval < b.intervals.size && at >= b.intervals[interval].second) interval++
+                    interval < b.intervals.size && at >= b.intervals[interval].first
+                }.values
+                val conflict = within.any { group -> group.map { it.value }.distinct().size != 1 }
+                val values = within.map { it.first().value }
+                val mean = values.takeIf { it.isNotEmpty() && !conflict }?.average()
+                sleepHeart[day] = Point(at, mean ?: 0.0, "$window · ${values.size} observed HR timestamps" +
+                    if (conflict) " · conflicting observations" else " · confirmed sleeping stages only", mean == null)
+            }
             if (medians != null) {
                 val (value, count) = n.median(points)
                 medians[day] = Point(at, value ?: 0.0, "$window · $count observations", value == null)
@@ -151,7 +169,9 @@ fun project(source: HistoryClient, states: Map<Metric, String>): Projection {
     status[Tile.MAIN_SPAN_V2] = sleep
     status[Tile.ASLEEP_V2] = sleep
     status[Tile.SESSION_HRV_V2] = if (sleep == "COMPLETE") hrv else sleep
-    source.sleepInputs?.let { values.putAll(it.derive(sleep == "COMPLETE", hrv == "COMPLETE")) }
+    val heart = states.getValue(Metric.HEART_RATE)
+    status[Tile.SLEEP_HR_MEAN_V1] = if (sleep == "COMPLETE") heart else sleep
+    source.sleepInputs?.let { values.putAll(it.derive(sleep == "COMPLETE", hrv == "COMPLETE", heart == "COMPLETE")) }
     return Projection(values, status)
 }
 
@@ -191,6 +211,6 @@ class CalculationChecks {
             prior = current
             previous = displayed
         }
-        return "Definitions v2 · cache=$persisted · repeat=$repeat · stages=${inputs?.consistent ?: Verdict.NOT_ASSESSED} · dedup=${inputs?.dedup ?: Verdict.NOT_ASSESSED} · duplicate source IDs=${inputs?.duplicates ?: 0}\n"
+        return "Sleep definitions v2 · asleep HR v1 · cache=$persisted · repeat=$repeat · stages=${inputs?.consistent ?: Verdict.NOT_ASSESSED} · dedup=${inputs?.dedup ?: Verdict.NOT_ASSESSED} · duplicate source IDs=${inputs?.duplicates ?: 0}\n"
     }
 }

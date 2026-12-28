@@ -1,6 +1,7 @@
 package dev.helix
 
 import androidx.activity.viewModels
+import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
 import android.Manifest.permission.BLUETOOTH_CONNECT
 import android.Manifest.permission.BLUETOOTH_SCAN
@@ -11,7 +12,9 @@ import android.os.Bundle
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.app.NotificationManager
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.*
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,9 +27,16 @@ import androidx.core.content.FileProvider
 
 class MainActivity : ComponentActivity() {
     private val history by viewModels<HistoryCheck>()
+    private val launch by viewModels<LaunchState>()
+    private var startup: Job? = null
     private val healthPermission = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
-    ) { history.approved() }
+    ) {
+        if (!launch.complete) {
+            launch.pendingHistory = true
+            launch.step = SetupStep.BLUETOOTH
+        } else history.approved()
+    }
 
     private val app get() = application as HelixApp
     private val required = arrayOf(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
@@ -34,19 +44,46 @@ class MainActivity : ComponentActivity() {
     private var notificationsEnabled by mutableStateOf(true)
     private val permission = registerForActivityResult(RequestMultiplePermissions()) {
         updateNotifications()
-        if (!app.visible || app.session != null || app.starting || app.reports.busy || app.reports.error)
-            return@registerForActivityResult
-        if (!required.all { checkSelfPermission(it) == PERMISSION_GRANTED }) {
-            app.failed(EndReason.PERMISSION_DENIED, "Allow Nearby devices in Settings to scan.")
-            return@registerForActivityResult
-        }
+        if (!launch.complete) {
+            if (!launch.finish()) {
+                Toast.makeText(this, "Could not save setup. Check free storage and retry.", Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
+            activate()
+        } else if (required.all { checkSelfPermission(it) == PERMISSION_GRANTED }) startCollection()
+        else if (app.session == null && !app.starting && !app.reports.busy && !app.reports.error)
+            app.failed(EndReason.PERMISSION_DENIED, "Allow Nearby devices in Settings to connect.")
+    }
+
+    private fun startCollection() {
+        if (!app.visible || app.session != null || app.starting || app.reports.busy || app.reports.error) return
+        if (!required.all { checkSelfPermission(it) == PERMISSION_GRANTED }) return
+        launch.liveAttempted = true
+        app.autoSuppressed = false
         app.starting = true
         try {
             startForegroundService(Intent(this, CollectionService::class.java).setAction(CollectionService.START))
         } catch (_: IllegalStateException) {
-            app.failed(EndReason.SERVICE_UNAVAILABLE, "Keep Helix open while starting and retry.")
+            app.failed(EndReason.SERVICE_UNAVAILABLE, "Keep Helix open while connecting and retry.")
         } catch (_: SecurityException) {
             app.failed(EndReason.SERVICE_UNAVAILABLE, "Service unavailable. Check permissions.")
+        }
+    }
+
+    private fun activate() {
+        if (!launch.complete || !app.visible) return
+        history.foreground(true)
+        if (launch.pendingHistory) { launch.pendingHistory = false; history.approved() }
+        startup?.cancel()
+        startup = lifecycleScope.launch {
+            repeat(50) {
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { delay(100); return@repeat }
+                if (!launch.autoConnect || launch.liveAttempted || app.autoSuppressed || app.session != null || app.starting) return@launch
+                if (!required.all { checkSelfPermission(it) == PERMISSION_GRANTED }) return@launch
+                if (app.reports.busy) { delay(100); return@repeat }
+                if (!app.reports.error) startCollection()
+                return@launch
+            }
         }
     }
 
@@ -56,15 +93,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(FLAG_SECURE)
+        if (savedInstanceState == null) app.autoSuppressed = false
         setContent {
             HelixTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    HelixScreen(app, notificationsEnabled, resumeCount,
-                        start = { permission.launch(required + POST_NOTIFICATIONS) },
-                        share = { shareReport() }, history = history,
-                        checkHistory = { history.start { healthPermission.launch(it) } },
-                        shareHistory = { shareReport(history.file) })
+                    LaunchScreen(launch, history.busy,
+                        beginPermissions = {
+                            launch.step = SetupStep.HEALTH
+                            history.start { healthPermission.launch(it) }
+                        }, continueBluetooth = {
+                            launch.step = SetupStep.BLUETOOTH
+                            permission.launch(required + POST_NOTIFICATIONS)
+                        }, openGitHub = {
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/AryanFelix/Helix".toUri())) }
+                        }) {
+                        HelixScreen(app, notificationsEnabled, resumeCount,
+                            start = { permission.launch(required + POST_NOTIFICATIONS) },
+                            share = { shareReport() }, history = history,
+                            checkHistory = { history.start { healthPermission.launch(it) } },
+                            shareHistory = { shareReport(history.file) }, autoLive = launch.autoConnect,
+                            setAutoLive = { enabled -> launch.autoConnect(enabled); if (enabled) { app.autoSuppressed = false; launch.liveAttempted = false; activate() } })
+                    }
                 }
             }
         }
@@ -79,10 +128,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         resumeCount++
         updateNotifications()
-        history.foreground(true)
+        activate()
     }
 
     override fun onStop() {
+        startup?.cancel()
         history.foreground(false)
         app.visibility(false)
         super.onStop()
