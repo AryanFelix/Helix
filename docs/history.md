@@ -27,7 +27,7 @@ The dashboard distinguishes usable readings, completed queries without usable re
 
 ## Foreground permissions and activity coverage
 
-Refresh history launches Android's read permission contract from a visible Activity. Helix requests heart rate, resting heart rate, RMSSD, sleep (including stages), steps, SpO₂, respiration, skin temperature where supported, and the three reads below. It checks actual grants before querying. Deny an individual read to skip it. Revocation during paging leaves results incomplete. No location, routes, write, background Health Connect or extended history permission is requested.
+Refresh history launches Android's read permission contract from a visible Activity. Helix requests heart rate, resting heart rate, RMSSD, sleep (including stages), steps, SpO₂, respiration, skin temperature where supported, and the three reads below. It checks actual grants before querying. Deny an individual read to skip it. Revocation during paging leaves results incomplete. History requests no location, routes, write, background Health Connect or extended history permission. Separate optional activity sharing uses only WRITE_EXERCISE; see below.
 
 | SDK type | Read permission suffix | What Helix uses |
 |---|---|---|
@@ -54,3 +54,7 @@ The selected-day comparison uses at least four earlier comparable daily summarie
 Explicitly recorded Helix activities have separate storage and deletion described in recording.md. They do not change the imported source or its totals. Universal database backup exclusions cover both databases. None of the new session data enters reports.
 
 The 2.6 detail UI uses compact average/reference and week comparisons with expandable definitions, stages and source timing. Existing calculations are unchanged. Measurement/session age and import age remain separate. An inspected date survives a refresh of the same date window. A retained partial date is described as partly recorded, without calling it Today.
+
+## Optional outward activity sharing · 2.7
+
+Historical reads and source definitions remain unchanged. The separate user-consented WRITE_EXERCISE path writes only completed Helix sessions, never imported Zepp records, HR summaries or daily energy. Android/provider settings control readers of those copies. Local deletion is not upstream deletion. [Fields, consent, privacy and retry semantics](activity-sharing.md).

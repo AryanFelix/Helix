@@ -16,6 +16,13 @@ class HelixApp : Application() {
         ReportDelivery(ReportJournal(filesDir), Executors.newSingleThreadExecutor(), mainExecutor)
     }
     val activities by lazy { LocalActivities(ActivityDb(this), Executors.newSingleThreadExecutor(), mainExecutor) }
+    val activitySharing by lazy {
+        val store=ReportStore(java.io.File(filesDir,"reports"),activity=true)
+        ActivitySharing(activities,AndroidExerciseGateway(this),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+kotlinx.coroutines.Dispatchers.Main.immediate),
+            {text -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {store.save(text)}},
+            {kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {store.latest()}})
+    }
     var autoSuppressed = false
     var strapRemembered by mutableStateOf(false)
         internal set

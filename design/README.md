@@ -84,3 +84,7 @@ With the README toolchain on Linux and a clean test source directory, run from t
   ./gradlew :app:testDebugUnitTest --tests '*ConceptRender' --rerun-tasks
 )
 ```
+
+## Activities · 2.7
+
+[Home quick starts, recent sessions and sharing](activity-hub.png) · [automatic/supported/denied states](activity-hub-states.png) · [150% text](activity-hub-large.png). Actual production Compose with synthetic data, Robolectric API 35. [Review, pinned skills and reproduction](UI-REVIEW-2.7.md). No phone or provider compatibility is inferred.

@@ -32,6 +32,15 @@ class ActivityHistoryTest {
         assertEquals(1, w.duplicates)
     }
 
+    @Test fun automaticMetadataFollowsTheSameWriterAndRevisionRules() = runBlocking {
+        val window=ActivityWindow(week,Metric.EXERCISE)
+        window.put("other", "other-key",start,ActivityInterval(start,end,type=56,method=2))
+        window.put(ZEPP,"zepp-key",start,ActivityInterval(start,end,type=56,method=0))
+        assertFalse(window.project {error("No aggregate")}.workouts.single().passive())
+        window.put(ZEPP,"zepp-key",start.plusSeconds(1),ActivityInterval(start,end,type=56,method=2))
+        assertTrue(window.project {error("No aggregate")}.workouts.single().passive())
+    }
+
     @Test fun newestRevisionAndDisjointIntervalsMustMatchSourceFilteredDay() = runBlocking {
         val w = ActivityWindow(week, Metric.ACTIVE_CALORIES)
         val first = ActivityInterval(start, start.plusSeconds(3600), 12.0)

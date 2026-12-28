@@ -15,7 +15,7 @@ BLUETOOTH_SCAN BLUETOOTH_CONNECT FOREGROUND_SERVICE FOREGROUND_SERVICE_CONNECTED
 POST_NOTIFICATIONS health.READ_HEART_RATE health.READ_RESTING_HEART_RATE
 health.READ_HEART_RATE_VARIABILITY health.READ_SLEEP health.READ_STEPS
 health.READ_OXYGEN_SATURATION health.READ_RESPIRATORY_RATE health.READ_SKIN_TEMPERATURE
-health.READ_EXERCISE health.READ_ACTIVE_CALORIES_BURNED health.READ_DISTANCE
+health.READ_EXERCISE health.WRITE_EXERCISE health.READ_ACTIVE_CALORIES_BURNED health.READ_DISTANCE
 """.split())
 
 
@@ -32,7 +32,7 @@ def inspect(apk, debug):
                             for n in archive.namelist() if n.upper().startswith("META-INF/")),
                     "Unexpected JAR signature")
     badging = subprocess.check_output([tools / "aapt2", "dump", "badging", apk], text=True)
-    require(badging.startswith("package: name='dev.helix' versionCode='13' versionName='2.6' "),
+    require(badging.startswith("package: name='dev.helix' versionCode='14' versionName='2.7' "),
             "Unexpected app or version")
     require(("application-debuggable" in badging) == debug, "Unexpected build variant")
     permissions = subprocess.check_output([tools / "aapt2", "dump", "permissions", apk], text=True)
@@ -52,7 +52,7 @@ def inspect(apk, debug):
 
 def bundle(channel, variant, source, note):
     folder = Path(sys.argv[2]) / channel
-    name = f"helix-2.6-{variant}.apk"
+    name = f"helix-2.7-{variant}.apk"
     apk = folder / name
     if sys.argv[1] == "stage":
         folder.mkdir(parents=True)
@@ -62,7 +62,7 @@ def bundle(channel, variant, source, note):
     files = {
         name + ".sha256": f"{digest}  {name}\n",
         "NOTICE.txt": note + "\n",
-        "BUILD.txt": f"commit={sha}\nvariant={variant}\napplicationId=dev.helix\nversionName=2.6\nversionCode=13\ncertificateSHA256={cert}\n",
+        "BUILD.txt": f"commit={sha}\nvariant={variant}\napplicationId=dev.helix\nversionName=2.7\nversionCode=14\ncertificateSHA256={cert}\n",
     }
     for filename, value in files.items():
         if sys.argv[1] == "stage":
@@ -76,7 +76,7 @@ def bundle(channel, variant, source, note):
 
 require(re.fullmatch("[0-9a-f]{40}", sha), "Invalid source commit")
 bundle("PHONE-TEST", "debug", "debug/app-debug.apk",
-       "Extract, verify SHA-256 and open helix-2.6-debug.apk. Allow this file app to install temporarily, then revoke. "
+       "Extract, verify SHA-256 and open helix-2.7-debug.apk. Allow this file app to install temporarily, then revoke. "
        "Runner certificates can change. Uninstalling to resolve a signature conflict erases Helix data.")
 bundle("UNSIGNED-INSPECTION", "release-unsigned", "release/app-release-unsigned.apk",
        "Inspection only. Android cannot install this unsigned APK. Use PHONE-TEST for validation.")

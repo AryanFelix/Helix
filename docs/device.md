@@ -2,7 +2,7 @@
 
 **Install → Open Helix → allow the reads you want → view Home and Trends.**
 
-For temporary 2.6 builds use the [PHONE-TEST installation guide](../README.md#install-a-test-apk). Extract the ZIP and verify `helix-2.6-debug.apk.sha256`, then open the APK. Temporarily allow installation from that file app and revoke **Install unknown apps** afterward. Optional trusted-computer alternative is `adb install -r helix-2.6-debug.apk`. Android cannot install UNSIGNED-INSPECTION. Certificates may differ between temporary builds. A signature conflict can require reinstalling, which removes Helix’s cache, recorded activities, reports, setup and saved strap. Keep Zepp paired.
+For temporary 2.7 builds use the [PHONE-TEST installation guide](../README.md#install-a-test-apk). Extract the ZIP and verify `helix-2.7-debug.apk.sha256`, then open the APK. Temporarily allow installation from that file app and revoke **Install unknown apps** afterward. Optional trusted-computer alternative is `adb install -r helix-2.7-debug.apk`. Android cannot install UNSIGNED-INSPECTION. Certificates may differ between temporary builds. A signature conflict can require reinstalling, which removes Helix’s cache, recorded activities, reports, setup and saved strap. Keep Zepp paired.
 
 ## Normal use
 
@@ -37,3 +37,11 @@ Live heart rate now appears first on Home. **Connect → Start an activity → c
 For the strap’s own workout controls use **Activities → Start on the strap → Open Zepp**, then operate Zepp. The handoff does not prove a workout started and exact firmware controls remain unverified. Keep pairing intact. No checklist or health transcription is needed. Sanitized Bluetooth/history sharing remains in Diagnostics and contains no local activity values or schedules.
 
 Details now show short comparisons and expandable Sleep/Data details and About sections. The icon mark is smaller and boot movement is shorter/eased. Synthetic previews do not establish real-phone motion smoothness, activity checkpoint reliability, Samsung screen-off behaviour or battery efficiency. A process interruption recovers the last activity checkpoint as incomplete and never restarts the workout.
+
+## Optional activity flow · 2.7
+
+Home quick start (or Activities → choose type) → Start → use phone normally → Finish. No manual transcription. Live heart rate must be fresh to start. Recent lists Helix and Zepp separately. Automatic means provider-marked recording, not proven detection.
+
+Optional: Activities → Sharing & connections → Enable Health Connect sharing → approve exercise writing. Completed saved Helix sessions share automatically while open; per-session status appears in Recent. Share activity report (.txt) sends technical counts/outcomes only. History and Bluetooth report buttons retain their separate roles. Health Connect settings control access and deletion of copies. Amazfit sync is not verified; Open Zepp is a handoff only. Today’s active energy is the selected provider’s daily movement total, not calories attributed to the Helix session.
+
+Provider-write acceptance/consumer visibility, revoked permission recovery, passive metadata, new UI navigation and new migrations need physical evidence. No new phone evidence is claimed by native renders or fake gateway tests.

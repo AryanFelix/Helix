@@ -12,7 +12,7 @@ import kotlinx.coroutines.ensureActive
 import java.time.*
 import kotlin.math.abs
 
-data class Workout(val start: Instant, val end: Instant, val type: Int) {
+data class Workout(val start: Instant, val end: Instant, val type: Int, val method: Int = 0) {
     val elapsed: Duration get() = Duration.between(start, end)
     val label: String get() = when (type) {
         ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Run"
@@ -29,7 +29,7 @@ data class Workout(val start: Instant, val end: Instant, val type: Int) {
     }
 }
 
-data class ActivityInterval(val start: Instant, val end: Instant, val amount: Double? = null, val type: Int? = null)
+data class ActivityInterval(val start: Instant, val end: Instant, val amount: Double? = null, val type: Int? = null, val method: Int = 0)
 class UnverifiedTotal : Exception()
 data class ProviderTotal(val value: Double?, val origins: Set<DataOrigin>)
 
@@ -66,7 +66,7 @@ class ActivityWindow(private val week: Week, private val metric: Metric, energyO
         val rows = records.values.map { it.second }.sortedBy { it.start }
         if (metric == Metric.EXERCISE) {
             val sessions = rows.filter { week.contains(it.start) && it.end <= week.end }
-                .map { Workout(Instant.ofEpochMilli(it.start.toEpochMilli()), Instant.ofEpochMilli(it.end.toEpochMilli()), requireNotNull(it.type)) }
+                .map { Workout(Instant.ofEpochMilli(it.start.toEpochMilli()), Instant.ofEpochMilli(it.end.toEpochMilli()), requireNotNull(it.type), it.method) }
                 .sortedWith(compareByDescending<Workout> { it.start }.thenBy { it.end }.thenBy { it.type })
             val counts = sessions.groupingBy { week.day(it.start) }.eachCount()
             val days = List(week.size) { i -> counts[i]?.let { Point(minOf(week.midnight(i+1), week.end), it.toDouble()) } }

@@ -32,7 +32,7 @@ fun Tile.tone() = when (this) {
     else -> ice
 }
 
-enum class Glyph { SLEEP, PULSE, HEART, STEPS, HOME, TRENDS, SETTINGS, REFRESH, NEXT, BACK, MARK }
+enum class Glyph { ACTIVITY, SLEEP, PULSE, HEART, STEPS, HOME, TRENDS, SETTINGS, REFRESH, NEXT, BACK, MARK }
 
 @Composable fun GlyphIcon(glyph: Glyph, c: Color = LocalContentColor.current) {
     Canvas(Modifier.size(24.dp)) {
@@ -42,6 +42,7 @@ enum class Glyph { SLEEP, PULSE, HEART, STEPS, HOME, TRENDS, SETTINGS, REFRESH, 
                 drawPoints(points,PointMode.Polygon,c,1.8f,StrokeCap.Round)
             }
             when(glyph) {
+                Glyph.ACTIVITY -> {stroke(3,10,7,10,7,14,3,14,3,10);stroke(17,10,21,10,21,14,17,14,17,10);stroke(7,12,17,12);stroke(3,8,3,16);stroke(21,8,21,16)}
                 Glyph.SLEEP -> { drawArc(c,0f,270f,false,Offset(3f,3f),Size(18f,18f),style=Stroke(1.8f));stroke(12,3,12,12,21,12) }
                 Glyph.PULSE -> stroke(2,12,6,12,9,5,14,19,17,12,22,12)
                 Glyph.HEART -> stroke(12,21,3,12,3,7,6,4,9,4,12,7,15,4,18,4,21,7,21,12,12,21)

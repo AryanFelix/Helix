@@ -60,3 +60,9 @@ The current [direct-access research](direct-access.md) pins newer primary docume
 ## Local activity and remote start · 2.6
 
 Confirmed by source inspection and synthetic tests only. Helix can label/time its own live-BLE activity and keep a private HR summary, with no added data access route. [Official workout API review](recording.md#strap-side-workout-control) does not verify a remotely controllable Helio workout mode. Open Zepp opens the installed app only. Firmware-specific workout controls, coexisting connections, new local-recording behaviour and export still await phone evidence. No actual report or screenshot is committed.
+
+## Activities and outward sync · 2.7
+
+Confirmed by official AndroidX 1.1.0 source inspection and synthetic tests only: exercise write permission and immutable client-ID/version inserts support an explicit Helix-written session path. No routes, HR values or calories are written. Automatic metadata includes uncertain initiation and is not proof of detection. [Sources, pins and limitations](activity-sharing.md).
+
+Likely, not verified: authorized Health Connect consumers may read those sessions; verify with the provider/consumer on a phone. Amazfit ingestion, remote strap start and selected-provider workout calories remain unestablished. Latest physical evidence remains complete-empty all-writer exercise and Zepp energy, populated other-writer energy and Zepp distance, and complete-empty temperature. No new health/device evidence is inferred from this implementation.

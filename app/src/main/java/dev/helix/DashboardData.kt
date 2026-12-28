@@ -46,7 +46,7 @@ class Candidates(private val week: Week) {
 
 // Cache only the dashboard projection. Every completed type replaces its entire bounded window,
 // including empty slots. Unfinished types retain their previous snapshot.
-class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 5) {
+class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", null, 6) {
     private fun createSelection(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS energy_choice(origin TEXT NOT NULL)")
     }
@@ -70,7 +70,7 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
     }
 
     private fun createWorkouts(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY, started INTEGER, ended INTEGER, sport INTEGER)")
+        db.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY, started INTEGER, ended INTEGER, sport INTEGER, method INTEGER NOT NULL DEFAULT 0)")
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -81,6 +81,7 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
         db.execSQL("CREATE TABLE results(metric TEXT PRIMARY KEY, state TEXT)")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion in 3..5) db.execSQL("ALTER TABLE workouts ADD COLUMN method INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 5) createSync(db)
         if (oldVersion < 4) createSelection(db)
         if (oldVersion < 3) createWorkouts(db)
@@ -120,8 +121,8 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
                     require(states[metric] == "COMPLETE")
                     delete("workouts", null, null)
                     snapshot.workouts.forEachIndexed { index, workout ->
-                        execSQL("INSERT INTO workouts VALUES(?,?,?,?)", arrayOf<Any>(index,
-                            workout.start.toEpochMilli(), workout.end.toEpochMilli(), workout.type))
+                        execSQL("INSERT INTO workouts VALUES(?,?,?,?,?)", arrayOf<Any>(index,
+                            workout.start.toEpochMilli(), workout.end.toEpochMilli(), workout.type, workout.method))
                     }
                 }
                 snapshot.days.forEachIndexed { slot, p ->
@@ -152,9 +153,9 @@ class DashboardDb(context: Context) : SQLiteOpenHelper(context, "dashboard.db", 
                 }
                 if (key == Tile.EXERCISE.name) {
                     val sessions = mutableListOf<Workout>()
-                    readableDatabase.rawQuery("SELECT started,ended,sport FROM workouts ORDER BY slot", null).use { c ->
+                    readableDatabase.rawQuery("SELECT started,ended,sport,method FROM workouts ORDER BY slot", null).use { c ->
                         while (c.moveToNext()) sessions.add(Workout(Instant.ofEpochMilli(c.getLong(0)),
-                            Instant.ofEpochMilli(c.getLong(1)), c.getInt(2)))
+                            Instant.ofEpochMilli(c.getLong(1)), c.getInt(2), c.getInt(3)))
                     }
                     series = series?.copy(workouts = sessions)
                 }

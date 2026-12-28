@@ -47,14 +47,15 @@ fun Panel(highlight: Boolean = false, content: @Composable ColumnScope.() -> Uni
 @Composable
 fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, start: () -> Unit, share: () -> Unit,
                 history: HistoryCheck, checkHistory: () -> Unit, shareHistory: () -> Unit,
-                autoLive: Boolean? = null, setAutoLive: (Boolean) -> Unit = {}) {
-    val pages = listOf("Home", "Trends", "Diagnostics")
+                autoLive: Boolean? = null, setAutoLive: (Boolean) -> Unit = {},
+                shareActivity: () -> Unit = {}, enableActivitySharing: () -> Unit = {}) {
+    val pages = listOf("Home", "Activities", "Trends", "Diagnostics")
     var page by rememberSaveable { mutableIntStateOf(0) }
-    var activities by rememberSaveable { mutableStateOf(false) }
+    var activityKind by rememberSaveable { mutableStateOf<ActivityKind?>(null) }
     var historyDays by rememberSaveable { mutableIntStateOf(7) }
     var detail by rememberSaveable { mutableStateOf<Tile?>(null) }
-    BackHandler(page != 0 || detail != null || activities) {
-        if (activities) activities = false else if (detail != null) detail = null else page = 0
+    BackHandler(page != 0 || detail != null) {
+        if (detail != null) detail = null else page = 0
     }
     val pagesState = rememberSaveableStateHolder()
     val now by produceState(Instant.now(), page, history.dashboard, resumeCount) {
@@ -66,35 +67,30 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, 
     Scaffold(bottomBar = {
         NavigationBar(containerColor = Color(0xff0a0c0e), tonalElevation = 0.dp) {
             pages.forEachIndexed { i, title ->
-                NavigationBarItem(page == i, { page = i; detail = null; activities = false }, icon = {
+                NavigationBarItem(page == i, { page = i; detail = null; activityKind = null }, icon = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        GlyphIcon(listOf(Glyph.HOME, Glyph.TRENDS, Glyph.SETTINGS)[i])
+                        GlyphIcon(listOf(Glyph.HOME, Glyph.ACTIVITY, Glyph.TRENDS, Glyph.SETTINGS)[i])
                         Box(Modifier.size(width = 12.dp, height = 2.dp).background(if (page == i) lime else Color.Transparent))
                     }
-                }, label = { Text(title.uppercase(), style = MaterialTheme.typography.labelSmall) },
+                }, label = { Text(title.uppercase(), style = MaterialTheme.typography.labelSmall,
+                    fontFamily = numerals, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.White,
                         selectedTextColor = Color.White, indicatorColor = Color.Transparent,
                         unselectedIconColor = muted, unselectedTextColor = muted))
             }
         }
     }) { padding ->
-        val home = page == 0 && detail == null && !activities
+        val home = page == 0 && detail == null
         val backdrop = Color(0xff283339)
         val background = MaterialTheme.colorScheme.background
         val lead = if (home) backdrop else background
-        pagesState.SaveableStateProvider(if (activities) "Activities" else detail?.name ?: pages[page]) {
+        pagesState.SaveableStateProvider(detail?.name ?: pages[page]) {
             Column(Modifier.padding(padding).fillMaxSize()
                 .background(Brush.verticalGradient(listOf(lead, background), endY = with(androidx.compose.ui.platform.LocalDensity.current) { 360.dp.toPx() }))
                 .verticalScroll(rememberScrollState()).padding(horizontal = if (home) 0.dp else 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val selected = detail
-                if (activities) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ activities = false }, Modifier.semantics { contentDescription = "Back" }) { GlyphIcon(Glyph.BACK) }
-                        Text("Activities", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                    }
-                    ActivitiesScreen(app.activities, app.session?.freshness == Quality.FRESH)
-                } else if (selected != null) {
+                if (selected != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton({ detail = null }, Modifier.semantics { contentDescription = "Back" }) { GlyphIcon(Glyph.BACK) }
                         Text(titles.getValue(selected), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
@@ -106,7 +102,12 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, 
                         Refresh(history, now, checkHistory)
                     }
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        Live(app, start, notificationsEnabled) { activities = true }
+                        Live(app, start, notificationsEnabled) { page = 1 }
+                        if (app.activities.active == null) QuickActivities(app.activities.records,history.dashboard[Tile.EXERCISE]?.first?.workouts.orEmpty()) { kind ->
+                            activityKind=kind
+                            app.activities.start(kind,app.session?.freshness==Quality.FRESH)
+                            page=1
+                        }
                     }
                     HorizonHome(history.dashboard.recent(7), now, history.energy.label) { detail = it }
                     Column(Modifier.padding(horizontal = 16.dp)) {
@@ -116,12 +117,15 @@ fun HelixScreen(app: HelixApp, notificationsEnabled: Boolean, resumeCount: Int, 
                 } else {
                     Text(pages[page].uppercase(), style = MaterialTheme.typography.headlineLarge, fontFamily = numerals)
                     if (page == 1) {
+                        ActivitiesScreen(app.activities,app.session?.freshness==Quality.FRESH,history.dashboard,history.energy.label,now,activityKind,
+                            start,app.activitySharing,enableActivitySharing,shareActivity) {detail=Tile.ACTIVE_CALORIES}
+                    } else if (page == 2) {
                         HistoryRange(historyDays) { historyDays = it }
                         Trends(history.dashboard.recent(historyDays), now, history.energy.label,
                             energySettings = { EnergyPicker(history.choices, history.energy, history.discoveryComplete,
                                 history.busy, history.dashboard, history::selectEnergy) }) { detail = it }
                     }
-                    else Diagnostics(app, history, notificationsEnabled, share, shareHistory, autoLive, setAutoLive) { activities = true }
+                    else Diagnostics(app, history, notificationsEnabled, share, shareHistory, autoLive, setAutoLive) { page = 1 }
                 }
             }
         }
@@ -202,7 +206,7 @@ fun Live(app: HelixApp, start: () -> Unit, notifications: Boolean, activities: (
             Text("${activity.kind.label} · ${activity.durationLabel}", style = MaterialTheme.typography.titleMedium)
             TextButton(activities) { Text("View activity") }
             Text("Stopping live also finishes this activity.", color = muted, style = MaterialTheme.typography.bodySmall)
-        } else TextButton(activities) { Text("Start an activity") }
+        }
     }
 }
 
@@ -303,7 +307,7 @@ fun Diagnostics(app: HelixApp, history: HistoryCheck, notifications: Boolean,
                 ("package:" + context.packageName).toUri())) }, Modifier.heightIn(min=48.dp)) { Text("Bluetooth & notifications") }
         }
         Disclosure("Privacy & local data") {
-            Text("Health data stays on this phone. Shared reports contain only technical results and counts.", color = muted)
+            Text("Helix keeps its cache private on this phone. Reports contain only technical results and counts. Optional activity sharing creates Health Connect copies that other permitted apps may read.", color = muted)
             Text("Screenshots can contain health data. Review them before sharing.", color = muted)
             TextButton(openActivities, Modifier.heightIn(min=48.dp)) { Text("Manage recorded activities") }
             OutlinedButton({ confirm = true }, enabled = !history.busy) { Text("Clear imported history") }

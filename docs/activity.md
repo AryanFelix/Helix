@@ -27,3 +27,7 @@ Discovery counts and labels remain in memory. Refresh to rediscover alternatives
 ## Helix recordings are separate
 
 [Local recording v1](recording.md) uses live BLE measurements and a phone timer. These records do not enter the Zepp-sourced counts, daily aggregates, comparisons or reconciliation above. No local calorie or distance estimate is inferred. Open Zepp can hand off to its UI but does not establish a remotely started strap session.
+
+## Activities destination · 2.7
+
+Local sessions, provider automatic metadata, quick starts, daily energy and optional outward Health Connect writes are specified in [activity sharing](activity-sharing.md). These do not change any daily energy/distance/workout-count definition above. Zepp imports remain isolated; no local/provider duplicate totals or inferred workout calories. Dashboard v6 persists only the provider recording-method enum in addition to session type/time.

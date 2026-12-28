@@ -1,8 +1,18 @@
 # Changelog
 
-User-facing changes are recorded here. Version labels describe implemented app milestones. They do not imply a permanently signed release or universal phone validation. Current application version is 2.6.
+User-facing changes are recorded here. Version labels describe implemented app milestones. They do not imply a permanently signed release or universal phone validation. Current application version is 2.7.
 
 ## Unreleased
+
+### Added for 2.7 (implementation under review)
+
+- Activities bottom destination with separate recent Helix/Zepp sessions, cautious provider-marked automatic section and a local activity catalogue.
+- Four recent activity-type Home shortcuts, filling unrecorded slots with labelled suggestions. Fresh live data starts immediately; otherwise choose/connect explicitly.
+- Opt-in Health Connect exercise sharing of completed Helix type and start/end only, with a separate write grant, stable retry keys, durable acknowledgement and automatic sanitized reports. No Amazfit import claim.
+- Today's selected-provider active energy and trend entry in Activities, distinct from workout calories and total daily expenditure.
+- Private local DB v2 and dashboard v6 migrations preserve data, keep historical automatic status unknown and refresh source metadata safely. Bluetooth, sleep/HRV definitions, source filtering and existing delivery protections remain intact.
+- Temporary validation bundles are 2.7 (14). Permanent signing remains deferred; no new signing identity provisioned.
+
 
 ### Added for 2.6 (implementation under review)
 

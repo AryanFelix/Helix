@@ -98,7 +98,7 @@ private fun SetupContent(state: LaunchState, busy: Boolean, beginPermissions: ()
                 Spacer(Modifier.height(16.dp))
                 Text("Health Connect read access imports history from the apps you permit. Nearby devices access finds the strap and receives live heart rate. Notifications let you stop collection outside Helix.")
                 Spacer(Modifier.height(12.dp))
-                Text("Helix has no backend, account or Internet permission. Its health data stays in private local storage. Opening GitHub and sharing a report are deliberate external actions. Zepp controls its own synchronization.", color = muted)
+                Text("Helix has no backend, account or Internet permission. Its health data stays in private local storage. You can separately opt in to sharing completed activities with Health Connect, where other authorized apps may read them. Opening GitHub and sharing a report are deliberate external actions. Zepp controls its own synchronization.", color = muted)
                 Text("Screenshots are allowed and may contain your health data.", color = muted)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Start live tracking when I open Helix", Modifier.weight(1f).padding(end = 12.dp))

@@ -4,15 +4,17 @@
 
 Repository: https://github.com/AryanFelix/Helix
 Application ID: dev.helix
-Application version: 2.6
+Application version: 2.7 (review branch feature/everyday-history, PR #3; main may lag until review/merge)
 Code licence: MIT (font notices remain SIL OFL)
 Minimum Android: 13 / API 33
 
 Zepp remains paired and supplies the current upstream historical path. Live collection uses the standard Bluetooth LE Heart Rate service. Historical HRV uses provider RMSSD observations, not BPM-derived intervals. The default history writer is Zepp. Active energy alone permits explicit selection of another writer. Writer identity does not establish wearable identity.
 
-Live HR is first on Home. Local Helix activities use the existing BLE service and separate bounded private storage. They do not merge with Zepp history or write Health Connect. Open Zepp is an explicit app handoff; remote strap workout start is unverified. Metric methods use progressive disclosure, and synthetic motion previews are not hardware benchmarks.
+Live HR is first on Home. Local Helix activities use the existing BLE service and separate bounded private storage. They do not merge with Zepp history. Separate explicit opt-in can share completed session type/start/end to Health Connect as Helix-written records; no HR values, calorie estimates or routes. Amazfit ingestion is unverified. Activities has its own destination and recent/suggested Home quick starts. Provider automatic flags do not prove automatic workout detection. Open Zepp is an explicit app handoff; remote strap workout start is unverified. Metric methods use progressive disclosure, and synthetic motion previews are not hardware benchmarks.
 
 ## Canonical documentation
+
+- [Activities and optional sharing](https://github.com/AryanFelix/Helix/blob/main/docs/activity-sharing.md)
 
 - [Overview, screenshots and installation](https://github.com/AryanFelix/Helix/blob/main/README.md)
 - [Changelog](https://github.com/AryanFelix/Helix/blob/main/CHANGELOG.md)

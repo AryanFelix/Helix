@@ -71,7 +71,7 @@ open class HistoryClient(val energyOrigin: String = ZEPP) {
         if (groups.isEmpty()) return SyncDecision.FULL
         val scope = groups.entries.joinToString("|") { (origin, entries) ->
             origin + ":" + entries.map { it.key.name }.sorted().joinToString(",")
-        } + ":definitions-v3-30"
+        } + ":definitions-v4-30"
         val zone = ZoneId.systemDefault()
         val day = java.time.LocalDate.now(zone)
         val requests = groups.map { (origin, entries) -> ChangesTokenRequest(entries.map { it.value }.toSet(), setOf(DataOrigin(origin))) }.toMutableList()
@@ -149,7 +149,7 @@ open class HistoryClient(val energyOrigin: String = ZEPP) {
                     if (window != null) {
                         if (meta.dataOrigin.packageName != writer(metric)) continue
                         val interval = when (record) {
-                            is ExerciseSessionRecord -> ActivityInterval(record.startTime, record.endTime, type = record.exerciseType)
+                            is ExerciseSessionRecord -> ActivityInterval(record.startTime, record.endTime, type = record.exerciseType, method = record.metadata.recordingMethod)
                             is ActiveCaloriesBurnedRecord -> ActivityInterval(record.startTime, record.endTime, record.energy.inKilocalories)
                             is DistanceRecord -> ActivityInterval(record.startTime, record.endTime, record.distance.inMeters)
                             else -> error("Unexpected activity type")

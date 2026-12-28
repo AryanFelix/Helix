@@ -38,6 +38,9 @@ class MainActivity : ComponentActivity() {
         } else history.approved()
     }
 
+    private val exercisePermission = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+        app.activitySharing.approved()
+    }
     private val app get() = application as HelixApp
     private val required = arrayOf(BLUETOOTH_SCAN, BLUETOOTH_CONNECT)
     private var resumeCount by mutableIntStateOf(0)
@@ -111,7 +114,8 @@ class MainActivity : ComponentActivity() {
                             start = { permission.launch(required + POST_NOTIFICATIONS) },
                             share = { shareReport() }, history = history,
                             checkHistory = { history.start { healthPermission.launch(it) } },
-                            shareHistory = { shareReport(history.file) }, autoLive = launch.autoConnect,
+                            shareHistory = { shareReport(history.file) }, shareActivity = {shareReport(app.activitySharing.file)},
+                            enableActivitySharing = {app.activitySharing.request {exercisePermission.launch(it)}}, autoLive = launch.autoConnect,
                             setAutoLive = { enabled -> launch.autoConnect(enabled); if (enabled) { app.autoSuppressed = false; launch.liveAttempted = false; activate() } })
                     }
                 }
@@ -127,12 +131,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeCount++
+        app.activitySharing.foreground(true)
         updateNotifications()
         activate()
     }
 
     override fun onStop() {
         startup?.cancel()
+        app.activitySharing.foreground(false)
         history.foreground(false)
         app.visibility(false)
         super.onStop()

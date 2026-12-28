@@ -83,6 +83,8 @@ class MonthCacheTest {
         DashboardDb(app).use { db ->
             db.replace(mapOf(key to short),mapOf(key to "COMPLETE"))
             db.writableDatabase.execSQL("DROP TABLE sync_state")
+            db.writableDatabase.execSQL("DROP TABLE workouts")
+            db.writableDatabase.execSQL("CREATE TABLE workouts(slot INTEGER PRIMARY KEY,started INTEGER,ended INTEGER,sport INTEGER)")
             db.writableDatabase.version = 4
         }
         DashboardDb(app).use { db ->

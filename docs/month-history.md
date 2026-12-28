@@ -35,3 +35,5 @@ Confirmed by source inspection of AndroidX connect-client 1.1.0, Apache-2.0, arc
 Private token strings, scopes, origins, record IDs, values and windows never enter technical reports. No hash of health inputs is exported.
 
 The 2.6 UI puts calculations behind labelled explanations and keeps concise comparisons, date, coverage and freshness visible. Date selection survives same-window refreshes. No context, baseline or synchronization definition changed.
+
+The 2.7 projection migration to v6 stores exercise recording-method metadata, default unknown for older rows. A definitions-v4 scope invalidates old Changes checkpoints and forces full source reconciliation with existing grants. Sleep/HRV and aggregate definitions remain unchanged. Optional outward writes are isolated from this import path.

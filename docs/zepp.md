@@ -29,3 +29,7 @@ For device features, first identify public APIs and firmware support, then test 
 The 2.5 implementation adds onboarding, optional visible-launch connection, foreground minute change checks, 30-date views, grouped Trends and descriptive personal references. The separate [direct-access review](direct-access.md) distinguishes supported standard Bluetooth, old official cloud documentation and third-party claims. Next candidates are nap/session browsing and carefully evidenced trend context. No new proprietary score or control path is implied.
 
 The 2.6 activity path records locally from live HR or hands off to Zepp. A true remote strap start remains pending a documented supported interface. No private protocol investigation is included. Future activity work can evaluate phone results, individual session management and defensible source association before any new dashboard totals.
+
+## Replacement milestones · 2.7
+
+Activities/local recording and opt-in Health Connect outward sharing are implemented for review, with synthetic evidence only. Keep Zepp for its upstream exports, Heart Rate Push setup and device controls. [Activity sharing research](activity-sharing.md) finds no verified Helio remote-start or workout-ingestion contract. Next separate documented device controls, activity export coverage, direct supported inputs and permanent update continuity; do not treat dashboard breadth as full replacement. No scores or private protocols are introduced.
